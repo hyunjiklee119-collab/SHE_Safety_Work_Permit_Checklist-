@@ -130,14 +130,19 @@
             <div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
                 <div class="relative flex-grow">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 sm:top-3 text-slate-400 text-sm"></i>
-                    <input type="text" id="taskSearchInput" placeholder="허가번호, 작업명, 장소, 협력사 검색..." class="w-full pl-10 pr-4 py-2.5 sm:py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
+                    <input type="text" id="taskSearchInput" placeholder="허가번호, 작업명, 장소, 협력사, 작업종류 검색..." class="w-full pl-10 pr-4 py-2.5 sm:py-2 bg-white border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
                 </div>
-                <select id="riskFilterSelect" class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 sm:py-2 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
-                    <option value="ALL">모든 위험등급</option>
-                    <option value="A">위험등급 A (고위험)</option>
-                    <option value="B">위험등급 B (중위험)</option>
-                    <option value="C">위험등급 C (일반)</option>
-                </select>
+                <div class="grid grid-cols-2 sm:flex gap-2 sm:gap-2.5 shrink-0">
+                    <select id="workTypeFilterSelect" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
+                        <option value="ALL">모든 작업공종</option>
+                    </select>
+                    <select id="riskFilterSelect" class="bg-white border border-slate-200 rounded-xl px-3 py-2.5 sm:py-2 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none shadow-sm">
+                        <option value="ALL">모든 위험등급</option>
+                        <option value="A">위험등급 A (고위험)</option>
+                        <option value="B">위험등급 B (중위험)</option>
+                        <option value="C">위험등급 C (일반)</option>
+                    </select>
+                </div>
             </div>
 
             <!-- 작업 목록 카드 그리드 -->
@@ -982,13 +987,15 @@ function doPost(e) {
         ];
 
         // ============================================================================
-        // 3. 애플리케이션 상태 관리
+        // 3. 애플리케이션 상태 관리 (기본 Apps Script URL 고정)
         // ============================================================================
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxYMWLbmI8-TL5JFkcdLVMILIPJSKlf3mVDOFqdUGxbXEnyfrGGhW8JassjrQgv1V5Qqg/exec";
+
         let appState = {
             tasks: [...DEFAULT_TASKS],
             inspections: [], // 누적 점검 이력 배열
             selectedDate: "2026-11-06",
-            gasUrl: "",
+            gasUrl: DEFAULT_GAS_URL,
             currentModalTask: null,
             activeMainCategories: [],
             activeSubSelections: {}, // { "고소": ["공통사항", "사다리"], ... }
@@ -999,12 +1006,26 @@ function doPost(e) {
         // 4. 초기화 및 이벤트 바인딩
         // ============================================================================
         document.addEventListener('DOMContentLoaded', () => {
+            // URL 파라미터(?gas=...) > localStorage > 코드 고정 DEFAULT_GAS_URL 순으로 적용
+            const urlParams = new URLSearchParams(window.location.search);
+            const paramGasUrl = urlParams.get('gas');
             const savedUrl = localStorage.getItem('safety_app_gas_url');
-            if (savedUrl) {
-                appState.gasUrl = savedUrl;
-                document.getElementById('gasUrlInput').value = savedUrl;
+            const activeUrl = paramGasUrl || savedUrl || DEFAULT_GAS_URL;
+
+            if (activeUrl) {
+                appState.gasUrl = activeUrl;
+                document.getElementById('gasUrlInput').value = activeUrl;
                 updateConnectionBadge(true);
             }
+
+            // 공종 필터 드롭다운 옵션 자동 생성
+            const workTypeSelect = document.getElementById('workTypeFilterSelect');
+            Object.keys(MASTER_CHECKLIST_DATA).forEach(catName => {
+                const opt = document.createElement('option');
+                opt.value = catName;
+                opt.textContent = catName;
+                workTypeSelect.appendChild(opt);
+            });
 
             const dateInput = document.getElementById('workDateSelect');
             dateInput.value = appState.selectedDate;
@@ -1014,11 +1035,17 @@ function doPost(e) {
             });
 
             document.getElementById('taskSearchInput').addEventListener('input', renderTaskList);
+            workTypeSelect.addEventListener('change', renderTaskList);
             document.getElementById('riskFilterSelect').addEventListener('change', renderTaskList);
             document.getElementById('historyDateFilter').addEventListener('change', renderHistoryTable);
 
             renderTaskList();
             renderHistoryTable();
+
+            // 기본 연동 URL이 설정되어 있으므로 앱 시작 시 구글 시트 기준정보 자동 동기화
+            if (appState.gasUrl) {
+                syncFromGoogleSheet(true);
+            }
         });
 
         // ============================================================================
@@ -1053,17 +1080,21 @@ function doPost(e) {
         function renderTaskList() {
             const container = document.getElementById('taskListContainer');
             const keyword = document.getElementById('taskSearchInput').value.trim().toLowerCase();
+            const workTypeFilter = document.getElementById('workTypeFilterSelect').value;
             const riskFilter = document.getElementById('riskFilterSelect').value;
 
             const dailyTasks = appState.tasks.filter(t => t.workDate === appState.selectedDate);
             const filtered = dailyTasks.filter(t => {
                 const matchRisk = riskFilter === 'ALL' || t.riskGrade === riskFilter;
+                const matchWorkType = workTypeFilter === 'ALL' ||
+                    (t.workTypes && t.workTypes.toLowerCase().includes(workTypeFilter.toLowerCase()));
                 const matchKeyword = !keyword ||
                     t.permitNo.toLowerCase().includes(keyword) ||
                     t.workName.toLowerCase().includes(keyword) ||
                     t.location.toLowerCase().includes(keyword) ||
-                    t.contractor.toLowerCase().includes(keyword);
-                return matchRisk && matchKeyword;
+                    t.contractor.toLowerCase().includes(keyword) ||
+                    (t.workTypes && t.workTypes.toLowerCase().includes(keyword));
+                return matchRisk && matchWorkType && matchKeyword;
             });
 
             // 요약 통계 업데이트
@@ -1082,8 +1113,8 @@ function doPost(e) {
                         <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
                             <i class="fa-regular fa-folder-open"></i>
                         </div>
-                        <p class="text-sm font-bold text-slate-700">선택한 기준일(${appState.selectedDate})에 등록된 작업이 없습니다.</p>
-                        <p class="text-xs text-slate-500 mt-1">다른 작업일을 선택하거나 [시트연동] 탭에서 작업목록을 업데이트해주세요.</p>
+                        <p class="text-sm font-bold text-slate-700">선택한 기준일(${appState.selectedDate})에 조건과 일치하는 작업이 없습니다.</p>
+                        <p class="text-xs text-slate-500 mt-1">다른 작업일 또는 필터를 선택하거나 [시트연동] 탭에서 작업목록을 업데이트해주세요.</p>
                     </div>
                 `;
                 return;
@@ -1153,6 +1184,7 @@ function doPost(e) {
 
             appState.currentModalTask = task;
 
+            // 기존 점검 회차 계산
             const prevChecks = appState.inspections.filter(i => i.workDate === workDate && i.permitNo === permitNo);
             const nextRound = prevChecks.length + 1;
 
@@ -1160,27 +1192,28 @@ function doPost(e) {
             document.getElementById('modalRiskBadge').textContent = `위험등급 ${task.riskGrade}`;
             document.getElementById('modalWorkDate').textContent = `작업일: ${task.workDate}`;
             document.getElementById('modalWorkName').textContent = task.workName;
-            document.getElementById('modalLocation').textContent = `${task.site} · ${task.location}`;
+            document.getElementById('modalLocation').textContent = `${task.site} / ${task.location}`;
             document.getElementById('modalTime').textContent = task.permitTime;
-            document.getElementById('modalSupervisor').textContent = `${task.dept} / ${task.supervisor}`;
-            document.getElementById('modalContractor').textContent = `${task.contractor} / ${task.contractorSup}`;
+            document.getElementById('modalSupervisor').textContent = `${task.dept} (${task.supervisor})`;
+            document.getElementById('modalContractor').textContent = `${task.contractor} (${task.contractorSup})`;
             document.getElementById('modalCheckRound').textContent = `${nextRound}회차 점검`;
 
+            // 현재 시간 기본 세팅
             const now = new Date();
             const hh = String(now.getHours()).padStart(2, '0');
             const mm = String(now.getMinutes()).padStart(2, '0');
             document.getElementById('inspectionTimeInput').value = `${hh}:${mm}`;
             document.getElementById('inspectionRemarks').value = '';
 
-            // 작업종류 매칭 및 기본 상세구분 설정
+            // 작업종류 파싱 및 매칭
             const rawTypes = task.workTypes.split(',').map(s => s.trim()).filter(Boolean);
             const matchedCategories = [];
             rawTypes.forEach(rt => {
-                if (MASTER_CHECKLIST_DATA[rt]) {
-                    if (!matchedCategories.includes(rt)) matchedCategories.push(rt);
-                } else {
-                    const foundKey = Object.keys(MASTER_CHECKLIST_DATA).find(k => k.includes(rt) || rt.includes(k));
-                    if (foundKey && !matchedCategories.includes(foundKey)) matchedCategories.push(foundKey);
+                const found = Object.keys(MASTER_CHECKLIST_DATA).find(
+                    key => key.toLowerCase() === rt.toLowerCase() || key.includes(rt) || rt.includes(key)
+                );
+                if (found && !matchedCategories.includes(found)) {
+                    matchedCategories.push(found);
                 }
             });
 
@@ -1191,188 +1224,181 @@ function doPost(e) {
             appState.activeMainCategories = matchedCategories;
             appState.activeSubSelections = {};
 
-            matchedCategories.forEach(catName => {
-                const subKeys = Object.keys(MASTER_CHECKLIST_DATA[catName].subCategories);
-                if (subKeys.includes("공통사항")) {
-                    appState.activeSubSelections[catName] = ["공통사항"];
-                } else if (subKeys.length > 0) {
-                    appState.activeSubSelections[catName] = [subKeys[0]];
-                } else {
-                    appState.activeSubSelections[catName] = [];
+            // 각 카테고리별 기본 상세구분 선택 (공통사항 우선, 없으면 첫 번째 상세구분)
+            matchedCategories.forEach(cat => {
+                const subs = Object.keys(MASTER_CHECKLIST_DATA[cat].subCategories);
+                if (subs.includes("공통사항")) {
+                    appState.activeSubSelections[cat] = ["공통사항"];
+                } else if (subs.length > 0) {
+                    appState.activeSubSelections[cat] = [subs[0]];
                 }
             });
 
-            document.getElementById('modalWorkTypeBadges').innerHTML = matchedCategories.map(cat => `
-                <span class="px-2.5 py-1 bg-blue-600 text-white text-xs font-bold rounded-lg shadow-xs">
-                    <i class="fa-solid ${MASTER_CHECKLIST_DATA[cat].icon} mr-1"></i>${cat}
-                </span>
-            `).join('');
+            // 적용된 작업구분 뱃지 렌더링
+            document.getElementById('modalWorkTypeBadges').innerHTML = matchedCategories.map(cat => {
+                const icon = MASTER_CHECKLIST_DATA[cat]?.icon || 'fa-check-circle';
+                return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white"><i class="fa-solid ${icon} mr-1.5"></i>${cat}</span>`;
+            }).join('');
 
             renderSubCategoryChips();
             rebuildChecklistFromSelection();
 
             document.getElementById('inspectionModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
         }
 
         function renderSubCategoryChips() {
             const wrapper = document.getElementById('subCategorySelectorWrapper');
-            const container = document.getElementById('subCategoryChips');
-            let chipsHtml = '';
-            let hasSubOptions = false;
+            const chipsContainer = document.getElementById('subCategoryChips');
+            const chipHtmlList = [];
 
-            appState.activeMainCategories.forEach(catName => {
-                const subKeys = Object.keys(MASTER_CHECKLIST_DATA[catName].subCategories);
-                if (subKeys.length > 1 || (subKeys.length === 1 && subKeys[0] !== '공통사항')) {
-                    hasSubOptions = true;
-                    subKeys.forEach(subName => {
-                        const isSelected = (appState.activeSubSelections[catName] || []).includes(subName);
-                        const activeClass = isSelected
-                            ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
-                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100';
-                        chipsHtml += `
-                            <button type="button" onclick="toggleSubCategory('${catName}', '${subName}')"
-                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center space-x-1 ${activeClass}">
+            appState.activeMainCategories.forEach(cat => {
+                const subs = Object.keys(MASTER_CHECKLIST_DATA[cat].subCategories);
+                // 세부 공정이 2개 이상이거나 공통사항 외 세부장비가 있는 경우 칩 표시
+                if (subs.length > 1 || (subs.length === 1 && subs[0] !== '공통사항')) {
+                    subs.forEach(sub => {
+                        const isSelected = (appState.activeSubSelections[cat] || []).includes(sub);
+                        chipHtmlList.push(`
+                            <button type="button" onclick="toggleSubCategory('${cat}', '${sub}')"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center space-x-1 ${
+                                    isSelected
+                                        ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                                }">
                                 <i class="fa-solid ${isSelected ? 'fa-square-check text-emerald-400' : 'fa-square text-slate-300'}"></i>
-                                <span>[${catName}] ${subName}</span>
+                                <span>[${cat}] ${sub}</span>
                             </button>
-                        `;
+                        `);
                     });
                 }
             });
 
-            if (hasSubOptions) {
+            if (chipHtmlList.length > 0) {
                 wrapper.classList.remove('hidden');
-                container.innerHTML = chipsHtml;
+                chipsContainer.innerHTML = chipHtmlList.join('');
             } else {
                 wrapper.classList.add('hidden');
-                container.innerHTML = '';
+                chipsContainer.innerHTML = '';
             }
         }
 
-        function toggleSubCategory(catName, subName) {
-            const list = appState.activeSubSelections[catName] || [];
-            if (list.includes(subName)) {
-                appState.activeSubSelections[catName] = list.filter(s => s !== subName);
+        function toggleSubCategory(cat, sub) {
+            const current = appState.activeSubSelections[cat] || [];
+            if (current.includes(sub)) {
+                if (current.length === 1) {
+                    showToast('최소 1개 이상의 세부 구분이 선택되어야 합니다.', 'warning');
+                    return;
+                }
+                appState.activeSubSelections[cat] = current.filter(s => s !== sub);
             } else {
-                appState.activeSubSelections[catName] = [...list, subName];
+                appState.activeSubSelections[cat] = [...current, sub];
             }
             renderSubCategoryChips();
             rebuildChecklistFromSelection();
         }
 
         function rebuildChecklistFromSelection() {
+            // 기존 입력된 응답 상태 보존
             const prevStatusMap = {};
             appState.currentChecklistItems.forEach(item => {
-                prevStatusMap[item.columnKey] = item.status;
+                prevStatusMap[item.colKey] = item.status;
             });
 
-            const nextItems = [];
-            appState.activeMainCategories.forEach(catName => {
-                const selectedSubs = appState.activeSubSelections[catName] || [];
-                selectedSubs.forEach(subName => {
-                    const questions = MASTER_CHECKLIST_DATA[catName].subCategories[subName] || [];
+            const newItems = [];
+            appState.activeMainCategories.forEach(cat => {
+                const selectedSubs = appState.activeSubSelections[cat] || [];
+                selectedSubs.forEach(sub => {
+                    const questions = MASTER_CHECKLIST_DATA[cat]?.subCategories[sub] || [];
                     questions.forEach(q => {
-                        const columnKey = `[${catName}-${subName}] ${q}`;
-                        nextItems.push({
-                            category: `${catName} > ${subName}`,
-                            mainCat: catName,
-                            subCat: subName,
+                        const colKey = `[${cat}-${sub}] ${q}`;
+                        newItems.push({
+                            id: `chk_${newItems.length}`,
+                            category: `${cat} > ${sub}`,
+                            colKey: colKey,
                             question: q,
-                            columnKey: columnKey,
-                            status: prevStatusMap[columnKey] || null
+                            status: prevStatusMap[colKey] || 'PASS' // 기본값 PASS 또는 미선택 처리 가능 (현장 편의상 기본 PASS 또는 선택)
                         });
                     });
                 });
             });
 
-            appState.currentChecklistItems = nextItems;
+            appState.currentChecklistItems = newItems;
             renderChecklistUI();
+            updateLiveSummary();
         }
 
         function renderChecklistUI() {
             const container = document.getElementById('checklistContainer');
-            if (appState.currentChecklistItems.length === 0) {
-                container.innerHTML = `<div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">선택된 세부 공정이 없습니다. 상단에서 해당 공정/장비를 선택해주세요.</div>`;
-                updateLiveCounts();
-                return;
-            }
-
+            // 카테고리별 그룹핑
             const grouped = {};
             appState.currentChecklistItems.forEach((item, idx) => {
                 if (!grouped[item.category]) grouped[item.category] = [];
-                grouped[item.category].push({ ...item, idx });
+                grouped[item.category].push({ ...item, index: idx });
             });
 
-            let sectionsHtml = '';
-            Object.entries(grouped).forEach(([groupTitle, items]) => {
-                const mainCat = items[0].mainCat;
-                const icon = MASTER_CHECKLIST_DATA[mainCat]?.icon || 'fa-list-check';
-
-                sectionsHtml += `
-                    <div class="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                        <div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                            <span class="text-xs sm:text-sm font-bold text-slate-800 flex items-center">
-                                <i class="fa-solid ${icon} text-blue-600 mr-2"></i>${groupTitle}
-                            </span>
-                            <span class="text-[11px] font-semibold text-slate-500">${items.length}개 항목</span>
-                        </div>
-                        <div class="divide-y divide-slate-100">
-                            ${items.map(it => {
-                                const passCls = it.status === 'PASS' ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100';
-                                const failCls = it.status === 'FAIL' ? 'border-red-600 bg-red-600 text-white shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100';
-                                const naCls   = it.status === 'NA'   ? 'border-slate-600 bg-slate-600 text-white shadow-sm' : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100';
-
-                                return `
-                                    <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                                        <p class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">
-                                            <span class="text-slate-400 font-bold mr-1">${it.idx + 1}.</span>${it.question}
-                                        </p>
-                                        <div id="btnGroup-${it.idx}" class="grid grid-cols-3 sm:flex gap-1.5 shrink-0">
-                                            <button type="button" data-status="PASS" onclick="setItemStatus(${it.idx}, 'PASS')" class="check-btn py-2.5 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs font-bold border transition text-center ${passCls}">양호</button>
-                                            <button type="button" data-status="FAIL" onclick="setItemStatus(${it.idx}, 'FAIL')" class="check-btn py-2.5 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs font-bold border transition text-center ${failCls}">불량</button>
-                                            <button type="button" data-status="NA" onclick="setItemStatus(${it.idx}, 'NA')" class="check-btn py-2.5 sm:py-1.5 px-2.5 rounded-xl sm:rounded-lg text-xs font-bold border transition text-center ${naCls}">해당없음</button>
-                                        </div>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
+            container.innerHTML = Object.entries(grouped).map(([catTitle, items]) => `
+                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                    <div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                        <span class="text-xs sm:text-sm font-bold text-slate-800">${catTitle}</span>
+                        <span class="text-[11px] font-semibold text-slate-500">${items.length}개 항목</span>
                     </div>
-                `;
-            });
-
-            document.getElementById('checklistContainer').innerHTML = sectionsHtml;
-            updateLiveCounts();
+                    <div class="divide-y divide-slate-100">
+                        ${items.map(it => `
+                            <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                <p class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">
+                                    <span class="text-slate-400 font-bold mr-1">${it.index + 1}.</span>${it.question}
+                                </p>
+                                <div class="grid grid-cols-3 gap-1.5 shrink-0 w-full sm:w-56">
+                                    <button type="button" onclick="setItemStatus(${it.index}, 'PASS')"
+                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                            it.status === 'PASS'
+                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'
+                                        }">양호</button>
+                                    <button type="button" onclick="setItemStatus(${it.index}, 'FAIL')"
+                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                            it.status === 'FAIL'
+                                                ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-red-50'
+                                        }">불량</button>
+                                    <button type="button" onclick="setItemStatus(${it.index}, 'NA')"
+                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                            it.status === 'NA'
+                                                ? 'bg-slate-600 text-white border-slate-600 shadow-sm'
+                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                                        }">해당없음</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
         }
 
-        function setItemStatus(idx, status) {
-            const item = appState.currentChecklistItems[idx];
-            if (!item) return;
-            item.status = status;
-
-            const group = document.getElementById(`btnGroup-${idx}`);
-            if (group) {
-                group.querySelectorAll('.check-btn').forEach(btn => {
-                    const btnStatus = btn.getAttribute('data-status');
-                    btn.className = 'check-btn py-2.5 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs font-bold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition text-center';
-                    if (btnStatus === status) {
-                        if (status === 'PASS') btn.className = 'check-btn py-2.5 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs font-bold border border-emerald-600 bg-emerald-600 text-white shadow-sm text-center';
-                        if (status === 'FAIL') btn.className = 'check-btn py-2.5 sm:py-1.5 px-3 rounded-xl sm:rounded-lg text-xs font-bold border border-red-600 bg-red-600 text-white shadow-sm text-center';
-                        if (status === 'NA') btn.className = 'check-btn py-2.5 sm:py-1.5 px-2.5 rounded-xl sm:rounded-lg text-xs font-bold border border-slate-600 bg-slate-600 text-white shadow-sm text-center';
-                    }
-                });
+        function setItemStatus(index, status) {
+            if (appState.currentChecklistItems[index]) {
+                appState.currentChecklistItems[index].status = status;
+                renderChecklistUI();
+                updateLiveSummary();
             }
-            updateLiveCounts();
         }
 
         function markAllAsPass() {
-            appState.currentChecklistItems.forEach((_, idx) => setItemStatus(idx, 'PASS'));
-            showToast('표시된 전체 항목이 [양호]로 일괄 선택되었습니다.', 'info');
+            appState.currentChecklistItems.forEach(item => {
+                item.status = 'PASS';
+            });
+            renderChecklistUI();
+            updateLiveSummary();
+            showToast('전체 항목이 [양호]로 일괄 체크되었습니다.', 'success');
         }
 
-        function updateLiveCounts() {
-            const pass = appState.currentChecklistItems.filter(i => i.status === 'PASS').length;
-            const fail = appState.currentChecklistItems.filter(i => i.status === 'FAIL').length;
-            const na = appState.currentChecklistItems.filter(i => i.status === 'NA').length;
+        function updateLiveSummary() {
+            let pass = 0, fail = 0, na = 0;
+            appState.currentChecklistItems.forEach(it => {
+                if (it.status === 'PASS') pass++;
+                else if (it.status === 'FAIL') fail++;
+                else if (it.status === 'NA') na++;
+            });
             document.getElementById('livePassCount').textContent = pass;
             document.getElementById('liveFailCount').textContent = fail;
             document.getElementById('liveNaCount').textContent = na;
@@ -1380,6 +1406,7 @@ function doPost(e) {
 
         function closeInspectionModal() {
             document.getElementById('inspectionModal').classList.add('hidden');
+            document.body.style.overflow = '';
             appState.currentModalTask = null;
         }
 
@@ -1391,44 +1418,40 @@ function doPost(e) {
             if (!task) return;
 
             const inspectorName = document.getElementById('inspectorNameInput').value.trim();
-            const inspectionTime = document.getElementById('inspectionTimeInput').value;
+            const inspectionTime = document.getElementById('inspectionTimeInput').value.trim();
             const remarks = document.getElementById('inspectionRemarks').value.trim();
 
             if (!inspectorName) {
-                showToast('점검자 성명을 입력해주세요.', 'warning');
+                showToast('점검자 성명을 입력해주세요.', 'error');
                 document.getElementById('inspectorNameInput').focus();
                 return;
             }
             if (!inspectionTime) {
-                showToast('점검 시간을 입력해주세요.', 'warning');
+                showToast('점검 시간을 입력해주세요.', 'error');
+                document.getElementById('inspectionTimeInput').focus();
                 return;
             }
 
-            const unchecked = appState.currentChecklistItems.filter(i => !i.status);
-            if (unchecked.length > 0) {
-                showToast(`미체크 항목이 ${unchecked.length}개 있습니다. 모든 항목을 점검해주세요.`, 'warning');
-                return;
-            }
+            let passCount = 0, failCount = 0, naCount = 0;
+            const columnResults = {};
+            const statusTextMap = { PASS: '양호', FAIL: '불량', NA: '해당없음' };
 
-            const passCount = appState.currentChecklistItems.filter(i => i.status === 'PASS').length;
-            const failCount = appState.currentChecklistItems.filter(i => i.status === 'FAIL').length;
-            const naCount = appState.currentChecklistItems.filter(i => i.status === 'NA').length;
-            const overallResult = failCount > 0 ? `부적합(${failCount}건)` : '적합';
+            appState.currentChecklistItems.forEach(it => {
+                if (it.status === 'PASS') passCount++;
+                else if (it.status === 'FAIL') failCount++;
+                else if (it.status === 'NA') naCount++;
+                columnResults[it.colKey] = statusTextMap[it.status] || '-';
+            });
 
             const prevChecks = appState.inspections.filter(i => i.workDate === task.workDate && i.permitNo === task.permitNo);
             const round = prevChecks.length + 1;
 
             const now = new Date();
-            const inspectedAt = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-
-            const statusLabelMap = { PASS: '양호', FAIL: '불량', NA: '해당없음' };
-            const columnResults = {};
-            appState.currentChecklistItems.forEach(item => {
-                columnResults[item.columnKey] = statusLabelMap[item.status] || '-';
-            });
+            const inspectedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+            const overallResult = failCount > 0 ? `부적합 (${failCount}건)` : '적합';
 
             const record = {
-                id: 'INS-' + Date.now(),
+                id: Date.now(),
                 inspectedAt,
                 workDate: task.workDate,
                 permitNo: task.permitNo,
@@ -1446,201 +1469,116 @@ function doPost(e) {
                 naCount,
                 overallResult,
                 remarks,
-                items: appState.currentChecklistItems.map(i => ({ ...i })),
+                items: JSON.parse(JSON.stringify(appState.currentChecklistItems)),
                 columnResults,
                 allColumnKeys: ALL_COLUMN_KEYS
             };
 
-            appState.inspections.push(record);
+            const btn = document.getElementById('btnSubmitInspection');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>저장 중...</span>';
 
-            // 상단/모바일 이력 카운트 뱃지 업데이트
-            document.getElementById('historyBadge').textContent = appState.inspections.length;
-            document.getElementById('mobHistoryBadge').textContent = appState.inspections.length;
+            try {
+                appState.inspections.unshift(record);
+                updateHistoryBadges();
+                renderTaskList();
+                renderHistoryTable();
 
-            // Google Apps Script URL이 설정된 경우 시트로 즉시 전송
-            if (appState.gasUrl) {
-                const btn = document.getElementById('btnSubmitInspection');
-                btn.disabled = true;
-                btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>시트 반영중...</span>`;
-                try {
+                if (appState.gasUrl) {
                     await fetch(appState.gasUrl, {
                         method: 'POST',
                         mode: 'no-cors',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(record)
                     });
-                    showToast(`${round}회차 점검 결과가 저장되고 구글 시트('점검이력')에 반영되었습니다.`, 'success');
-                } catch (err) {
-                    console.error(err);
-                    showToast('로컬에는 저장되었으나 구글 시트 전송 중 오류가 발생했습니다.', 'warning');
-                } finally {
-                    btn.disabled = false;
-                    btn.innerHTML = `<i class="fa-solid fa-paper-plane"></i><span>점검 저장 및 반영</span>`;
+                    showToast(`${round}회차 점검 결과가 구글 시트에 전송되었습니다.`, 'success');
+                } else {
+                    showToast(`${round}회차 점검 결과가 로컬에 저장되었습니다.`, 'success');
                 }
-            } else {
-                showToast(`${round}회차 점검 결과가 저장되었습니다. (시트 연동 시 자동 기록)`, 'success');
+
+                closeInspectionModal();
+            } catch (err) {
+                console.error(err);
+                showToast('시트 전송 중 오류가 발생했으나 로컬 이력에는 저장되었습니다.', 'warning');
+                closeInspectionModal();
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>점검 저장 및 반영</span>';
             }
-
-            closeInspectionModal();
-            renderTaskList();
-            renderHistoryTable();
-        }
-// ... existing code ... -->
-        function copyAppsScriptCode() {
-            const code = document.getElementById('appsScriptCodeBlock').textContent;
-            const textarea = document.createElement('textarea');
-            textarea.value = code;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-            showToast('Apps Script 코드가 클립보드에 복사되었습니다.', 'success');
         }
 
-        function exportHistoryToCSV() {
-            if (appState.inspections.length === 0) {
-                showToast('다운로드할 점검 이력이 없습니다.', 'warning');
-                return;
-            }
-
-            const baseHeaders = [
-                '점검일시', '작업일', '허가번호', '사업장', '작업장소', '작업명',
-                '발주부서', '협력회사', '위험등급', '점검회차', '점검자', '점검시간',
-                '양호수', '불량수', '해당없음수', '종합판정', '특이사항'
-            ];
-            const headers = baseHeaders.concat(ALL_COLUMN_KEYS);
-
-            const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-            const rows = [headers.map(escapeCsv).join(',')];
-
-            appState.inspections.forEach(r => {
-                const row = [
-                    r.inspectedAt, r.workDate, r.permitNo, r.site, r.location, r.workName,
-                    r.dept, r.contractor, r.riskGrade, `${r.round}회차`, r.inspectorName, r.inspectionTime,
-                    r.passCount, r.failCount, r.naCount, r.overallResult, r.remarks
-                ];
-                ALL_COLUMN_KEYS.forEach(col => {
-                    row.push(r.columnResults?.[col] || '-');
-                });
-                rows.push(row.map(escapeCsv).join(','));
-            });
-
-            const csvContent = '\uFEFF' + rows.join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `안전점검이력_${appState.selectedDate}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
-            showToast('구글 시트 피봇테이블용 CSV 파일이 다운로드되었습니다.', 'success');
-        }
-
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toastContainer');
-            const colors = {
-                success: 'bg-emerald-600 text-white',
-                warning: 'bg-amber-600 text-white',
-                error: 'bg-red-600 text-white',
-                info: 'bg-slate-800 text-white'
-            };
-            const icons = {
-                success: 'fa-circle-check',
-                warning: 'fa-triangle-exclamation',
-                error: 'fa-circle-xmark',
-                info: 'fa-circle-info'
-            };
-
-            const toast = document.createElement('div');
-            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center space-x-2.5 fade-in pointer-events-auto max-w-sm w-full`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span>${message}</span>`;
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
+        function updateHistoryBadges() {
+            const count = appState.inspections.length;
+            const deskBadge = document.getElementById('historyBadge');
+            const mobBadge = document.getElementById('mobHistoryBadge');
+            if (deskBadge) deskBadge.textContent = count;
+            if (mobBadge) mobBadge.textContent = count;
         }
 
         // ============================================================================
-        // 8. 점검 이력 조회 및 상세 모달
+        // 8. 점검 이력 테이블/모바일 카드 렌더링 & CSV 다운로드
         // ============================================================================
         function renderHistoryTable() {
-            const tbody = document.getElementById('historyTableBody');
-            const mobileList = document.getElementById('historyMobileList');
             const dateFilter = document.getElementById('historyDateFilter').value;
+            const list = dateFilter
+                ? appState.inspections.filter(i => i.workDate === dateFilter)
+                : appState.inspections;
 
-            const filtered = [...appState.inspections]
-                .reverse()
-                .filter(r => !dateFilter || r.workDate === dateFilter);
+            const tbody = document.getElementById('historyTableBody');
+            const mobList = document.getElementById('historyMobileList');
 
-            if (filtered.length === 0) {
-                const emptyHtml = `
-                    <div class="py-10 text-center text-slate-400 text-xs sm:text-sm">
-                        <i class="fa-regular fa-clipboard text-2xl mb-2 block"></i>
-                        조회된 점검 이력이 없습니다.
-                    </div>
-                `;
-                tbody.innerHTML = `<tr><td colspan="7">${emptyHtml}</td></tr>`;
-                mobileList.innerHTML = emptyHtml;
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 text-sm">기록된 점검 이력이 없습니다.</td></tr>`;
+                mobList.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">기록된 점검 이력이 없습니다.</div>`;
                 return;
             }
 
-            // 데스크톱 테이블 렌더링
-            tbody.innerHTML = filtered.map(r => {
-                const badgeClass = r.failCount > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
-                return `
-                    <tr class="hover:bg-slate-50 transition">
-                        <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">${r.inspectedAt}</td>
-                        <td class="py-3 px-4 text-xs font-semibold text-slate-700 whitespace-nowrap">${r.workDate}</td>
-                        <td class="py-3 px-4">
-                            <div class="flex items-center space-x-1.5">
-                                <span class="text-xs font-bold text-blue-700">${r.permitNo}</span>
-                                <span class="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-bold">${r.round}회차</span>
-                            </div>
-                            <div class="text-xs text-slate-700 font-medium mt-0.5 line-clamp-1">${r.workName}</div>
-                        </td>
-                        <td class="py-3 px-4 text-xs text-slate-700">${r.contractor}</td>
-                        <td class="py-3 px-4 text-xs font-semibold text-slate-800">${r.inspectorName} <span class="text-slate-400 font-normal">(${r.inspectionTime})</span></td>
-                        <td class="py-3 px-4 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badgeClass}">${r.overallResult}</span>
-                            <div class="text-[11px] text-slate-500 mt-1">양호 ${r.passCount} / 불량 ${r.failCount} / 해당없음 ${r.naCount}</div>
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                            <button onclick="openHistoryDetailModal('${r.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition">
-                                상세보기
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
+            tbody.innerHTML = list.map(rec => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 text-xs text-slate-600">${rec.inspectedAt}</td>
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-800">${rec.workDate}</td>
+                    <td class="py-3 px-4">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="px-1.5 py-0.5 bg-slate-800 text-white text-[10px] font-bold rounded">${rec.permitNo}</span>
+                            <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded">${rec.round}회차</span>
+                        </div>
+                        <p class="text-xs font-bold text-slate-800 mt-1">${rec.workName}</p>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${rec.contractor}</td>
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-800">${rec.inspectorName} <span class="text-slate-400 font-normal">(${rec.inspectionTime})</span></td>
+                    <td class="py-3 px-4 text-center text-xs">
+                        <span class="text-emerald-600 font-bold">양호 ${rec.passCount}</span> /
+                        <span class="text-red-600 font-bold">불량 ${rec.failCount}</span> /
+                        <span class="text-slate-500">N/A ${rec.naCount}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <button onclick="openHistoryDetailModal(${rec.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">상세보기</button>
+                    </td>
+                </tr>
+            `).join('');
 
-            // 모바일 카드형 리스트 렌더링
-            mobileList.innerHTML = filtered.map(r => {
-                const badgeClass = r.failCount > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700';
-                return `
-                    <div class="py-3.5 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center space-x-1.5">
-                                <span class="text-xs font-bold text-blue-700">${r.permitNo}</span>
-                                <span class="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded text-[11px] font-bold">${r.round}회차</span>
-                            </div>
-                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${r.overallResult}</span>
+            mobList.innerHTML = list.map(rec => `
+                <div class="py-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-1.5">
+                            <span class="px-2 py-0.5 bg-slate-900 text-white text-[10px] font-bold rounded">${rec.permitNo}</span>
+                            <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">${rec.round}회차</span>
                         </div>
-                        <p class="text-xs font-bold text-slate-800 line-clamp-1">${r.workName}</p>
-                        <div class="flex items-center justify-between text-[11px] text-slate-500">
-                            <span>${r.contractor} · 점검자: <strong class="text-slate-700">${r.inspectorName}</strong> (${r.inspectionTime})</span>
-                            <button onclick="openHistoryDetailModal('${r.id}')" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg font-semibold">상세</button>
-                        </div>
+                        <span class="text-[11px] text-slate-400">${rec.inspectedAt}</span>
                     </div>
-                `;
-            }).join('');
-        }
-
-        function clearHistoryFilter() {
-            document.getElementById('historyDateFilter').value = '';
-            renderHistoryTable();
+                    <p class="text-sm font-bold text-slate-800 leading-snug">${rec.workName}</p>
+                    <div class="flex items-center justify-between text-xs text-slate-600">
+                        <span>점검자: <strong>${rec.inspectorName}</strong> (${rec.inspectionTime})</span>
+                        <span>
+                            <strong class="text-emerald-600">양호 ${rec.passCount}</strong> ·
+                            <strong class="text-red-600">불량 ${rec.failCount}</strong>
+                        </span>
+                    </div>
+                    <div class="pt-1">
+                        <button onclick="openHistoryDetailModal(${rec.id})" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">점검 상세내역 확인</button>
+                    </div>
+                </div>
+            `).join('');
         }
 
         function openHistoryDetailModal(recordId) {
@@ -1648,18 +1586,17 @@ function doPost(e) {
             if (!rec) return;
 
             const statusBadge = {
-                PASS: '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded text-xs font-bold">양호</span>',
-                FAIL: '<span class="px-2 py-0.5 bg-red-100 text-red-700 rounded text-xs font-bold">불량</span>',
-                NA:   '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-xs font-bold">해당없음</span>'
+                PASS: '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 font-bold rounded text-xs">양호</span>',
+                FAIL: '<span class="px-2 py-0.5 bg-red-100 text-red-700 font-bold rounded text-xs">불량</span>',
+                NA: '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 font-bold rounded text-xs">해당없음</span>'
             };
 
             document.getElementById('historyDetailContent').innerHTML = `
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
-                    <div class="flex justify-between"><span class="text-slate-500">허가번호 / 회차</span><span class="font-bold text-slate-800">${rec.permitNo} (${rec.round}회차)</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">작업명</span><span class="font-bold text-slate-800">${rec.workName}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">작업일 / 장소</span><span class="font-semibold text-slate-700">${rec.workDate} · ${rec.site} ${rec.location}</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">점검자 / 시간</span><span class="font-semibold text-slate-700">${rec.inspectorName} (${rec.inspectedAt})</span></div>
-                    <div class="flex justify-between"><span class="text-slate-500">특이사항</span><span class="font-semibold text-slate-700">${rec.remarks || '없음'}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">허가번호 / 회차</span><strong>${rec.permitNo} (${rec.round}회차)</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-500">작업명</span><strong>${rec.workName}</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-500">점검자 / 시간</span><strong>${rec.inspectorName} (${rec.inspectionTime})</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-500">특이사항</span><span class="text-slate-800">${rec.remarks || '없음'}</span></div>
                 </div>
                 <div class="border border-slate-200 rounded-xl divide-y divide-slate-100">
                     ${rec.items.map((it, i) => `
@@ -1680,40 +1617,83 @@ function doPost(e) {
             document.getElementById('historyDetailModal').classList.add('hidden');
         }
 
-        // ============================================================================
-        // 9. 구글 시트 데이터 붙여넣기 & Apps Script 양방향 동기화
-        // ============================================================================
-        function importPastedData(mode) {
-            const raw = document.getElementById('pasteDataInput').value.trim();
-            if (!raw) {
-                showToast('붙여넣을 데이터를 입력해주세요.', 'warning');
+        function clearHistoryFilter() {
+            document.getElementById('historyDateFilter').value = '';
+            renderHistoryTable();
+        }
+
+        function exportHistoryToCSV() {
+            if (appState.inspections.length === 0) {
+                showToast('다운로드할 점검 이력이 없습니다.', 'warning');
                 return;
             }
 
-            const lines = raw.split(/\r?\n/).filter(l => l.trim());
+            const baseHeaders = [
+                '점검일시', '작업일', '허가번호', '사업장', '작업장소', '작업명',
+                '발주부서', '협력회사', '위험등급', '점검회차', '점검자', '점검시간',
+                '양호수', '불량수', '해당없음수', '종합판정', '특이사항'
+            ];
+            const headers = baseHeaders.concat(ALL_COLUMN_KEYS);
+
+            const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+            const rows = [headers.map(escapeCsv).join(',')];
+
+            appState.inspections.forEach(rec => {
+                const row = [
+                    rec.inspectedAt, rec.workDate, rec.permitNo, rec.site, rec.location, rec.workName,
+                    rec.dept, rec.contractor, rec.riskGrade, `${rec.round}회차`, rec.inspectorName, rec.inspectionTime,
+                    rec.passCount, rec.failCount, rec.naCount, rec.overallResult, rec.remarks
+                ];
+                ALL_COLUMN_KEYS.forEach(colKey => {
+                    row.push((rec.columnResults && rec.columnResults[colKey]) || '-');
+                });
+                rows.push(row.map(escapeCsv).join(','));
+            });
+
+            const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `안전점검이력_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('피봇테이블용 CSV 파일이 다운로드되었습니다.', 'success');
+        }
+
+        // ============================================================================
+        // 9. 구글 시트 데이터 붙여넣기 & Apps Script 양방향 동기화
+        // ============================================================================
+        function importPastedData(mode = 'replace') {
+            const rawText = document.getElementById('pasteDataInput').value.trim();
+            if (!rawText) {
+                showToast('붙여넣을 데이터가 비어 있습니다.', 'warning');
+                return;
+            }
+
+            const lines = rawText.split(/\r?\n/).filter(l => l.trim());
             const parsedTasks = [];
 
             lines.forEach(line => {
-                const cols = line.split('\t').map(c => c.trim());
+                const cols = line.split('\t');
                 if (cols.length < 7) return;
                 // 헤더 행 건너뛰기
                 if (cols[0].includes('작업일') || cols[1].includes('허가번호')) return;
 
-                const normalizedDate = cols[0].replace(/\./g, '-').replace(/\//g, '-');
+                const normDate = cols[0].replace(/\./g, '-').replace(/\//g, '-').trim();
                 parsedTasks.push({
-                    workDate: normalizedDate,
-                    permitNo: cols[1] || '',
-                    site: cols[2] || '',
-                    period: cols[3] || '',
-                    permitTime: cols[4] || '',
-                    location: cols[5] || '',
-                    workName: cols[6] || '',
-                    dept: cols[7] || '',
-                    supervisor: cols[8] || '',
-                    contractor: cols[9] || '',
-                    contractorSup: cols[10] || '',
-                    riskGrade: cols[11] || 'C',
-                    workTypes: cols[12] || 'TBM 진행 절차, 일반위험'
+                    workDate: normDate,
+                    permitNo: (cols[1] || '').trim(),
+                    site: (cols[2] || '').trim(),
+                    period: (cols[3] || '').trim(),
+                    permitTime: (cols[4] || '').trim(),
+                    location: (cols[5] || '').trim(),
+                    workName: (cols[6] || '').trim(),
+                    dept: (cols[7] || '').trim(),
+                    supervisor: (cols[8] || '').trim(),
+                    contractor: (cols[9] || '').trim(),
+                    contractorSup: (cols[10] || '').trim(),
+                    riskGrade: (cols[11] || 'C').trim(),
+                    workTypes: (cols[12] || 'TBM 진행 절차, 일반위험').trim()
                 });
             });
 
@@ -1725,13 +1705,14 @@ function doPost(e) {
             if (mode === 'replace') {
                 appState.tasks = parsedTasks;
             } else {
-                appState.tasks = appState.tasks.concat(parsedTasks);
+                appState.tasks = [...appState.tasks, ...parsedTasks];
             }
 
-            // 첫 번째 데이터의 작업일로 자동 이동
-            appState.selectedDate = parsedTasks[0].workDate;
-            document.getElementById('workDateSelect').value = appState.selectedDate;
-            document.getElementById('pasteDataInput').value = '';
+            // 첫 번째 작업일로 기준일 자동 이동
+            if (parsedTasks[0].workDate) {
+                appState.selectedDate = parsedTasks[0].workDate;
+                document.getElementById('workDateSelect').value = appState.selectedDate;
+            }
 
             renderTaskList();
             switchTab('tasks');
@@ -1743,13 +1724,13 @@ function doPost(e) {
             appState.selectedDate = "2026-11-06";
             document.getElementById('workDateSelect').value = appState.selectedDate;
             renderTaskList();
-            showToast('기본 샘플 작업목록으로 복원되었습니다.', 'info');
+            showToast('기본 샘플 작업목록이 복원되었습니다.', 'success');
         }
 
         function saveGasUrl() {
             const url = document.getElementById('gasUrlInput').value.trim();
-            if (!url || !url.startsWith('https://script.google.com/')) {
-                showToast('올바른 Google Apps Script 웹 앱 URL을 입력해주세요.', 'warning');
+            if (!url) {
+                showToast('Apps Script 웹 앱 URL을 입력해주세요.', 'warning');
                 return;
             }
             appState.gasUrl = url;
@@ -1772,44 +1753,89 @@ function doPost(e) {
             const text = document.getElementById('connectionStatusText');
             if (connected) {
                 badge.className = 'inline-flex items-center px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-                badge.querySelector('span').className = 'w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 mr-1.5';
-                text.textContent = '시트 연동됨';
+                badge.querySelector('span:first-child').className = 'w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse';
+                text.textContent = '구글시트 연동됨';
             } else {
                 badge.className = 'inline-flex items-center px-2 sm:px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30';
-                badge.querySelector('span').className = 'w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400 mr-1.5 animate-pulse';
+                badge.querySelector('span:first-child').className = 'w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400 mr-1.5 animate-pulse';
                 text.textContent = '로컬 데모';
             }
         }
 
-        async function syncFromGoogleSheet() {
+        async function syncFromGoogleSheet(silent = false) {
             if (!appState.gasUrl) {
-                showToast('먼저 [시트연동] 탭에서 Apps Script URL을 설정해주세요.', 'warning');
-                switchTab('settings');
+                if (!silent) showToast('먼저 [시트연동] 탭에서 Apps Script URL을 설정해주세요.', 'warning');
                 return;
             }
 
             const btn = document.getElementById('btnRefreshSheet');
-            const origHtml = btn.innerHTML;
-            btn.disabled = true;
-            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>동기화중</span>`;
+            const icon = btn.querySelector('i');
+            icon.classList.add('fa-spin');
 
             try {
                 const res = await fetch(appState.gasUrl);
                 const data = await res.json();
                 if (data.status === 'ok' && Array.isArray(data.tasks)) {
-                    appState.tasks = data.tasks;
-                    renderTaskList();
-                    showToast(`구글 시트('기준정보')에서 ${data.tasks.length}건의 작업목록을 불러왔습니다.`, 'success');
-                } else {
+                    if (data.tasks.length > 0) {
+                        appState.tasks = data.tasks;
+                        // 현재 선택된 날짜에 데이터가 없으면 시트의 최신 작업일로 자동 선택
+                        const hasCurrentDate = data.tasks.some(t => t.workDate === appState.selectedDate);
+                        if (!hasCurrentDate && data.tasks[0].workDate) {
+                            appState.selectedDate = data.tasks[0].workDate;
+                            document.getElementById('workDateSelect').value = appState.selectedDate;
+                        }
+                        renderTaskList();
+                        if (!silent) showToast(`구글 시트에서 ${data.tasks.length}건의 작업목록을 동기화했습니다.`, 'success');
+                    } else if (!silent) {
+                        showToast("'기준정보' 시트에 등록된 작업이 없습니다.", 'info');
+                    }
+                } else if (!silent) {
                     showToast(data.message || '시트 데이터를 불러오지 못했습니다.', 'error');
                 }
             } catch (err) {
                 console.error(err);
-                showToast('구글 시트 연결에 실패했습니다. 배포 권한(모든 사용자)을 확인하세요.', 'error');
+                if (!silent) showToast('구글 시트 통신 중 오류가 발생했습니다. 배포 권한을 확인해주세요.', 'error');
             } finally {
-                btn.disabled = false;
-                btn.innerHTML = origHtml;
+                icon.classList.remove('fa-spin');
             }
+        }
+
+        function copyAppsScriptCode() {
+            const codeText = document.getElementById('appsScriptCodeBlock').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = codeText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Apps Script 코드가 클립보드에 복사되었습니다.', 'success');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                warning: 'bg-amber-500 text-slate-950',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center space-x-2.5 pointer-events-auto fade-in w-full sm:w-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
         }
     </script>
 </body>
