@@ -989,7 +989,7 @@ function doPost(e) {
         // ============================================================================
         // 3. 애플리케이션 상태 관리 (기본 Apps Script URL 고정)
         // ============================================================================
-        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxYMWLbmI8-TL5JFkcdLVMILIPJSKlf3mVDOFqdUGxbXEnyfrGGhW8JassjrQgv1V5Qqg/exec";
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyuqPuoVo3N5CtxBBKnwcF0RkqzUhjiUMnpRkmmO3GAYO1x0S-DW6xn8V0moKvWkK37kw/exec";
 
         let appState = {
             tasks: [...DEFAULT_TASKS],
@@ -1006,11 +1006,19 @@ function doPost(e) {
         // 4. 초기화 및 이벤트 바인딩
         // ============================================================================
         document.addEventListener('DOMContentLoaded', () => {
-            // URL 파라미터(?gas=...) > localStorage > 코드 고정 DEFAULT_GAS_URL 순으로 적용
+            // 로컬 캐시된 점검이력 우선 복원 (시트 동기화 전 즉시 표시용)
+            try {
+                const cachedInspections = localStorage.getItem('safety_app_inspections');
+                if (cachedInspections) {
+                    appState.inspections = JSON.parse(cachedInspections);
+                }
+            } catch (e) { console.warn(e); }
+
+            // URL 파라미터(?gas=...) > 코드 고정 DEFAULT_GAS_URL > localStorage 순으로 적용
             const urlParams = new URLSearchParams(window.location.search);
             const paramGasUrl = urlParams.get('gas');
             const savedUrl = localStorage.getItem('safety_app_gas_url');
-            const activeUrl = paramGasUrl || savedUrl || DEFAULT_GAS_URL;
+            const activeUrl = paramGasUrl || DEFAULT_GAS_URL || savedUrl;
 
             if (activeUrl) {
                 appState.gasUrl = activeUrl;
@@ -1039,10 +1047,11 @@ function doPost(e) {
             document.getElementById('riskFilterSelect').addEventListener('change', renderTaskList);
             document.getElementById('historyDateFilter').addEventListener('change', renderHistoryTable);
 
+            updateHistoryBadges();
             renderTaskList();
             renderHistoryTable();
 
-            // 기본 연동 URL이 설정되어 있으므로 앱 시작 시 구글 시트 기준정보 자동 동기화
+            // 기본 연동 URL이 설정되어 있으므로 앱 시작 시 구글 시트 기준정보 및 점검이력 자동 동기화
             if (appState.gasUrl) {
                 syncFromGoogleSheet(true);
             }
@@ -1480,6 +1489,9 @@ function doPost(e) {
 
             try {
                 appState.inspections.unshift(record);
+                try {
+                    localStorage.setItem('safety_app_inspections', JSON.stringify(appState.inspections));
+                } catch (e) { console.warn(e); }
                 updateHistoryBadges();
                 renderTaskList();
                 renderHistoryTable();
@@ -1776,6 +1788,16 @@ function doPost(e) {
                 const res = await fetch(appState.gasUrl);
                 const data = await res.json();
                 if (data.status === 'ok' && Array.isArray(data.tasks)) {
+                    // 구글 시트 '점검이력' 데이터가 응답에 포함된 경우 함께 동기화
+                    if (Array.isArray(data.inspections)) {
+                        appState.inspections = data.inspections;
+                        try {
+                            localStorage.setItem('safety_app_inspections', JSON.stringify(appState.inspections));
+                        } catch (e) { console.warn(e); }
+                        updateHistoryBadges();
+                        renderHistoryTable();
+                    }
+
                     if (data.tasks.length > 0) {
                         appState.tasks = data.tasks;
                         // 현재 선택된 날짜에 데이터가 없으면 시트의 최신 작업일로 자동 선택
@@ -1785,9 +1807,10 @@ function doPost(e) {
                             document.getElementById('workDateSelect').value = appState.selectedDate;
                         }
                         renderTaskList();
-                        if (!silent) showToast(`구글 시트에서 ${data.tasks.length}건의 작업목록을 동기화했습니다.`, 'success');
-                    } else if (!silent) {
-                        showToast("'기준정보' 시트에 등록된 작업이 없습니다.", 'info');
+                        if (!silent) showToast(`시트 동기화 완료 (작업 ${data.tasks.length}건 / 점검이력 ${appState.inspections.length}건)`, 'success');
+                    } else {
+                        renderTaskList();
+                        if (!silent) showToast("'기준정보' 시트에 등록된 작업이 없습니다.", 'info');
                     }
                 } else if (!silent) {
                     showToast(data.message || '시트 데이터를 불러오지 못했습니다.', 'error');
