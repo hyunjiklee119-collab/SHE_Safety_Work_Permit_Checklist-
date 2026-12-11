@@ -48,7 +48,7 @@
                     </div>
                     <div>
                         <h1 class="text-base sm:text-xl font-bold tracking-tight leading-tight">안전작업 일일점검 시스템</h1>
-                        <p class="text-[11px] sm:text-xs text-slate-400 hidden sm:block">Daily Work Permit & Safety Inspection Platform</p>
+                        <p class="text-[11px] sm:text-xs text-slate-400 hidden sm:block">Core Safety Inspection & Hazard Action Platform</p>
                     </div>
                 </div>
                 
@@ -70,11 +70,11 @@
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex space-x-6 overflow-x-auto">
                 <button id="nav-tasks" onclick="switchTab('tasks')" class="tab-active py-3.5 px-1 text-sm whitespace-nowrap flex items-center space-x-2 transition">
                     <i class="fa-solid fa-clipboard-list"></i>
-                    <span>일일 작업목록 & 점검</span>
+                    <span>일일 작업목록 & 핵심점검</span>
                 </button>
                 <button id="nav-history" onclick="switchTab('history')" class="py-3.5 px-1 text-sm whitespace-nowrap flex items-center space-x-2 hover:text-slate-900 transition">
                     <i class="fa-solid fa-clock-rotate-left"></i>
-                    <span>점검 이력 조회</span>
+                    <span>점검 및 조치이력</span>
                     <span id="historyBadge" class="ml-1 bg-blue-100 text-blue-700 text-xs font-semibold px-2 py-0.5 rounded-full">0</span>
                 </button>
                 <button id="nav-settings" onclick="switchTab('settings')" class="py-3.5 px-1 text-sm whitespace-nowrap flex items-center space-x-2 hover:text-slate-900 transition">
@@ -85,7 +85,7 @@
         </nav>
     </header>
 
-    <!-- 알림 토스트 컨테이너 (모바일 하단 네비게이션 위로 위치 조정) -->
+    <!-- 알림 토스트 컨테이너 -->
     <div id="toastContainer" class="fixed bottom-20 md:bottom-5 right-0 md:right-5 left-0 md:left-auto z-50 flex flex-col items-center md:items-end space-y-2 max-w-full md:max-w-sm w-full pointer-events-none px-4 md:px-0"></div>
 
     <!-- 메인 컨텐츠 영역 -->
@@ -109,7 +109,7 @@
                     </div>
                 </div>
 
-                <!-- 요약 통계 (모바일 3열 균등 그리드) -->
+                <!-- 요약 통계 -->
                 <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3 text-xs sm:text-sm">
                     <div class="bg-slate-50 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-slate-200 text-center sm:text-left">
                         <span class="text-slate-500 block sm:inline text-[11px] sm:text-sm">금일 작업</span>
@@ -119,9 +119,9 @@
                         <span class="text-emerald-700 block sm:inline text-[11px] sm:text-sm">점검 완료</span>
                         <span id="statInspectedTasks" class="font-bold text-emerald-800 sm:ml-1 text-sm">0건</span>
                     </div>
-                    <div class="bg-blue-50 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-blue-200 text-center sm:text-left">
-                        <span class="text-blue-700 block sm:inline text-[11px] sm:text-sm">누적 점검</span>
-                        <span id="statTotalChecks" class="font-bold text-blue-800 sm:ml-1 text-sm">0회</span>
+                    <div class="bg-amber-50 px-2.5 py-2 sm:px-3 sm:py-1.5 rounded-xl border border-amber-200 text-center sm:text-left">
+                        <span class="text-amber-800 block sm:inline text-[11px] sm:text-sm">조치 필요</span>
+                        <span id="statPendingActions" class="font-bold text-amber-900 sm:ml-1 text-sm">0건</span>
                     </div>
                 </div>
             </div>
@@ -151,17 +151,22 @@
             </div>
         </section>
 
-        <!-- [TAB 2] 점검 이력 조회 -->
+        <!-- [TAB 2] 점검 및 조치 이력 조회 -->
         <section id="tab-history" class="hidden fade-in space-y-4 sm:space-y-5">
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                     <div>
-                        <h2 class="text-base sm:text-lg font-bold text-slate-800">안전점검 누적 이력</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">작업별 다회차 점검 결과 및 부적합 조치사항 기록입니다.</p>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-800">안전점검 및 위험요인 조치 이력</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">핵심 감독 체크결과 및 현장 발굴 위험요인·개선조치 내역입니다.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <input type="date" id="historyDateFilter" class="flex-grow sm:flex-grow-0 border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-700">
-                        <button onclick="clearHistoryFilter()" class="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-semibold">전체보기</button>
+                        <select id="historyStatusFilter" class="border border-slate-300 rounded-xl px-3 py-2 text-sm text-slate-700">
+                            <option value="ALL">전체 상태</option>
+                            <option value="HAS_HAZARD">위험요인 발굴건만</option>
+                            <option value="PENDING">조치중 / 미조치건</option>
+                        </select>
+                        <button onclick="clearHistoryFilter()" class="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-semibold">초기화</button>
                         <button onclick="exportHistoryToCSV()" class="w-full sm:w-auto justify-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-1.5">
                             <i class="fa-solid fa-download"></i>
                             <span>시트용 CSV 다운로드</span>
@@ -180,11 +185,11 @@
                         <thead>
                             <tr class="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-600 uppercase">
                                 <th class="py-3 px-4">점검일시</th>
-                                <th class="py-3 px-4">작업일</th>
                                 <th class="py-3 px-4">허가번호 / 작업명</th>
                                 <th class="py-3 px-4">협력회사</th>
                                 <th class="py-3 px-4">점검자</th>
-                                <th class="py-3 px-4 text-center">점검결과 (양호/불량/해당없음)</th>
+                                <th class="py-3 px-4 text-center">핵심체크</th>
+                                <th class="py-3 px-4 text-center">위험요인 / 조치상태</th>
                                 <th class="py-3 px-4 text-center">상세</th>
                             </tr>
                         </thead>
@@ -238,7 +243,7 @@
                             <h2 class="text-base sm:text-lg font-bold text-slate-800">Google Apps Script 실시간 시트 연동</h2>
                         </div>
                         <p class="text-xs text-slate-500 leading-relaxed">
-                            구글 시트의 <strong>[확장 프로그램] &gt; [Apps Script]</strong>에 아래 스크립트를 배포하면, 웹앱에서 시트 작업목록을 실시간으로 불러오고 점검 결과를 시트에 자동 기록할 수 있습니다.
+                            개편된 <strong>핵심 체크리스트 + 위험요인/개선조치 기록 구조</strong>에 맞춰 구글 시트 <code>점검이력</code> 탭에 깔끔하게 열 단위로 저장됩니다.
                         </p>
 
                         <div class="space-y-3">
@@ -250,7 +255,7 @@
                                 <button onclick="saveGasUrl()" class="px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition">
                                     연동 URL 저장
                                 </button>
-                                <button onclick="disconnectGasUrl()" class="px-3 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs sm:text-sm font-semibold rounded-xl transition">
+                                <button onclick="disconnectGasUrl()" class="px-3.5 py-2.5 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs sm:text-sm font-semibold rounded-xl transition">
                                     연결 해제
                                 </button>
                             </div>
@@ -259,46 +264,176 @@
                         <!-- Apps Script 코드 가이드 -->
                         <div class="border border-slate-200 rounded-xl overflow-hidden">
                             <div class="bg-slate-800 text-slate-200 px-3.5 py-2 text-xs font-semibold flex justify-between items-center">
-                                <span>구글 시트 연동용 Apps Script 코드 ('기준정보' / '점검이력')</span>
+                                <span>구글 시트 연동용 Apps Script 코드 ('기준정보' / '점검결과')</span>
                                 <button onclick="copyAppsScriptCode()" class="px-2.5 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] text-white transition">
                                     <i class="fa-regular fa-copy mr-1"></i>코드 복사
                                 </button>
                             </div>
-                            <pre id="appsScriptCodeBlock" class="bg-slate-900 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-52 leading-relaxed">// 좌측 상단 [구글시트 연동 스크립트 (Code.gs)] 파일의 전체 코드를 복사하여 사용하세요.
-// '기준정보' 시트에서 일일 작업목록을 조회하고, '점검이력' 시트에 전체 체크리스트 항목을 열 방향으로 자동 기록합니다.
-function doGet(e) {
+                            <pre id="appsScriptCodeBlock" class="bg-slate-900 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-52 leading-relaxed">function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('기준정보');
-  const data = sheet.getDataRange().getValues();
-  const rows = data.slice(1).filter(r => r[0] || r[1]).map(r => ({
-    workDate: r[0] instanceof Date ? Utilities.formatDate(r[0], "GMT+9", "yyyy-MM-dd") : String(r[0]).trim(),
-    permitNo: String(r[1]||''), site: String(r[2]||''), period: String(r[3]||''), permitTime: String(r[4]||''),
-    location: String(r[5]||''), workName: String(r[6]||''), dept: String(r[7]||''), supervisor: String(r[8]||''),
-    contractor: String(r[9]||''), contractorSup: String(r[10]||''), riskGrade: String(r[11]||'C'), workTypes: String(r[12]||'')
-  }));
-  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', tasks: rows }))
+  const baseSheet = ss.getSheetByName('기준정보');
+  const tasks = [];
+  if (baseSheet) {
+    const data = baseSheet.getDataRange().getValues();
+    data.slice(1).filter(r => r[0] || r[1]).forEach(r => {
+      tasks.push({
+        workDate: r[0] instanceof Date ? Utilities.formatDate(r[0], "GMT+9", "yyyy-MM-dd") : String(r[0]).trim(),
+        permitNo: String(r[1]||''), site: String(r[2]||''), period: String(r[3]||''), permitTime: String(r[4]||''),
+        location: String(r[5]||''), workName: String(r[6]||''), dept: String(r[7]||''), supervisor: String(r[8]||''),
+        contractor: String(r[9]||''), contractorSup: String(r[10]||''), riskGrade: String(r[11]||'C'), workTypes: String(r[12]||'')
+      });
+    });
+  }
+
+  // 새로 추가된 '점검결과' 시트에서 RAWDATA 이력 조회
+  const resSheet = ss.getSheetByName('점검결과');
+  const inspections = [];
+  if (resSheet && resSheet.getLastRow() > 1) {
+    const hData = resSheet.getDataRange().getValues();
+    const headers = hData[0].map(h => String(h).trim());
+    const idxOf = (name) => headers.indexOf(name);
+    const groupedMap = {};
+
+    hData.slice(1).forEach((r, idx) => {
+      const getVal = (name, fallback = '') => {
+        const i = idxOf(name);
+        if (i === -1 || r[i] === undefined || r[i] === null) return fallback;
+        if (r[i] instanceof Date) {
+          return name === '작업일'
+            ? Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd")
+            : Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd HH:mm:ss");
+        }
+        return String(r[i]);
+      };
+
+      const inspectedAt = getVal('점검일시');
+      const permitNo = getVal('허가번호');
+      const roundStr = getVal('점검회차', '1회차').replace(/[^0-9]/g, '');
+      const groupKey = `${inspectedAt}_${permitNo}_${roundStr}`;
+
+      const hazardIssue = getVal('문제점(위험요인)', '특이 문제점 없음');
+      const actionPlan = getVal('개선방안 및 조치내용', '-');
+      const actionStatus = getVal('조치여부', '해당없음');
+      const hasHazardItem = hazardIssue !== '' && hazardIssue !== '특이 문제점 없음' && actionStatus !== '해당없음';
+
+      if (!groupedMap[groupKey]) {
+        groupedMap[groupKey] = {
+          id: 100000 + idx,
+          inspectedAt: inspectedAt,
+          workDate: getVal('작업일'),
+          permitNo: permitNo,
+          site: getVal('사업장'),
+          location: getVal('작업장소'),
+          workName: getVal('작업명'),
+          dept: getVal('발주부서'),
+          contractor: getVal('협력회사'),
+          riskGrade: getVal('위험등급', 'C'),
+          round: Number(roundStr) || 1,
+          inspectorName: getVal('점검자'),
+          inspectionTime: getVal('점검시간'),
+          passCount: Number(getVal('양호수', 0)),
+          failCount: Number(getVal('불량수', 0)),
+          naCount: Number(getVal('해당없음수', 0)),
+          rawSummary: getVal('점검결과(RAWDATA)', ''),
+          hasHazard: false,
+          hazards: [],
+          actionStatus: '해당없음',
+          remarks: getVal('기타사항', ''),
+          items: []
+        };
+      }
+
+      if (hasHazardItem) {
+        groupedMap[groupKey].hasHazard = true;
+        groupedMap[groupKey].hazards.push({
+          issue: hazardIssue,
+          action: actionPlan,
+          status: actionStatus
+        });
+        if (actionStatus === '작업중지') groupedMap[groupKey].actionStatus = '작업중지';
+        else if (actionStatus === '조치중' && groupedMap[groupKey].actionStatus !== '작업중지') groupedMap[groupKey].actionStatus = '조치중';
+        else if (groupedMap[groupKey].actionStatus === '해당없음') groupedMap[groupKey].actionStatus = actionStatus;
+      }
+    });
+
+    Object.values(groupedMap).forEach(item => inspections.unshift(item));
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok', tasks: tasks, inspections: inspections }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName('점검이력');
+  // 새로운 '점검결과' 시트에 기록
+  let sheet = ss.getSheetByName('점검결과');
   const p = JSON.parse(e.postData.contents);
-  const cols = p.allColumnKeys || [];
-  const baseHeaders = ['점검일시','작업일','허가번호','사업장','작업장소','작업명','발주부서','협력회사','위험등급','점검회차','점검자','점검시간','양호수','불량수','해당없음수','종합판정','특이사항'];
+  const coreCols = p.allColumnKeys || [];
+  const requiredHeaders = [
+    '점검일시','작업일','허가번호','사업장','작업장소','작업명','발주부서','협력회사','위험등급',
+    '점검회차','점검자','점검시간','양호수','불량수','해당없음수',
+    '문제점순번','문제점(위험요인)','개선방안 및 조치내용','조치여부','점검결과(RAWDATA)','기타사항'
+  ].concat(coreCols);
+
   if (!sheet) {
-    sheet = ss.insertSheet('점검이력');
-    sheet.appendRow(baseHeaders.concat(cols));
+    sheet = ss.insertSheet('점검결과');
+    sheet.appendRow(requiredHeaders);
     sheet.setFrozenRows(1);
   }
+
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  let currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  if (currentHeaders.length === 1 && currentHeaders[0] === '') {
+    sheet.getRange(1, 1, 1, requiredHeaders.length).setValues([requiredHeaders]);
+    currentHeaders = requiredHeaders.slice();
+  } else {
+    requiredHeaders.forEach(reqH => {
+      if (currentHeaders.indexOf(reqH) === -1) {
+        const newColIdx = currentHeaders.length + 1;
+        sheet.getRange(1, newColIdx).setValue(reqH);
+        currentHeaders.push(reqH);
+      }
+    });
+  }
+
   const map = p.columnResults || {};
-  const row = [
-    p.inspectedAt, p.workDate, p.permitNo, p.site, p.location, p.workName,
-    p.dept, p.contractor, p.riskGrade, p.round + '회차', p.inspectorName, p.inspectionTime,
-    p.passCount, p.failCount, p.naCount, p.overallResult, p.remarks
-  ];
-  cols.forEach(col => row.push(map[col] || '-'));
-  sheet.appendRow(row);
+  const hazards = Array.isArray(p.hazards) && p.hazards.length > 0
+    ? p.hazards
+    : [{ issue: '특이 문제점 없음', action: '-', status: '해당없음' }];
+
+  // 발견된 문제점 건수만큼 RAWDATA 행으로 각각 기록 (문제점이 없으면 1행 기록)
+  hazards.forEach((hz, idx) => {
+    const valueByHeader = {
+      '점검일시': p.inspectedAt,
+      '작업일': p.workDate,
+      '허가번호': p.permitNo,
+      '사업장': p.site,
+      '작업장소': p.location,
+      '작업명': p.workName,
+      '발주부서': p.dept,
+      '협력회사': p.contractor,
+      '위험등급': p.riskGrade,
+      '점검회차': p.round + '회차',
+      '점검자': p.inspectorName,
+      '점검시간': p.inspectionTime,
+      '양호수': p.passCount,
+      '불량수': p.failCount,
+      '해당없음수': p.naCount,
+      '문제점순번': p.hasHazard ? `${idx + 1}/${hazards.length}` : '-',
+      '문제점(위험요인)': hz.issue || '특이 문제점 없음',
+      '개선방안 및 조치내용': hz.action || '-',
+      '조치여부': hz.status || '해당없음',
+      '점검결과(RAWDATA)': p.rawSummary || '특이 문제점 없음',
+      '기타사항': p.remarks || ''
+    };
+    coreCols.forEach(col => {
+      valueByHeader[col] = map[col] || '-';
+    });
+
+    const row = currentHeaders.map(h => (valueByHeader[h] !== undefined ? valueByHeader[h] : ''));
+    sheet.appendRow(row);
+  });
+
   return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
     .setMimeType(ContentService.MimeType.JSON);
 }</pre>
@@ -323,7 +458,7 @@ function doPost(e) {
                     <i class="fa-solid fa-clock-rotate-left text-base"></i>
                     <span id="mobHistoryBadge" class="absolute -top-1.5 -right-3 bg-blue-600 text-white text-[10px] font-bold px-1.5 rounded-full leading-tight">0</span>
                 </div>
-                <span class="text-[11px]">점검이력</span>
+                <span class="text-[11px]">점검·조치이력</span>
             </button>
             <button id="mob-nav-settings" onclick="switchTab('settings')" class="flex flex-col items-center justify-center space-y-0.5 text-slate-500 font-medium">
                 <i class="fa-solid fa-table text-base"></i>
@@ -332,9 +467,9 @@ function doPost(e) {
         </div>
     </nav>
 
-    <!-- [MODAL 1] 안전작업 점검표 작성 모달 (모바일 풀스크린 최적화) -->
+    <!-- [MODAL 1] 슬림형 핵심 안전점검 및 위험요인 조치 작성 모달 -->
     <div id="inspectionModal" class="fixed inset-0 z-40 hidden bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-4xl w-full h-[95dvh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-3xl w-full h-[95dvh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden">
             
             <!-- 모달 헤더 -->
             <div class="bg-slate-900 text-white px-4 py-3.5 sm:px-5 sm:py-4 flex justify-between items-start shrink-0">
@@ -354,31 +489,37 @@ function doPost(e) {
             <!-- 모달 본문 (스크롤 영역) -->
             <div class="p-4 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5 flex-grow">
                 
-                <!-- 작업 상세 정보 요약 박스 -->
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 sm:gap-3 bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 text-xs">
-                    <div class="flex justify-between sm:block">
-                        <span class="text-slate-400">사업장 / 장소</span>
-                        <span id="modalLocation" class="font-semibold text-slate-800 sm:block">-</span>
+                <!-- 작업 상세 정보 요약 박스 + 적용 작업공종 -->
+                <div class="bg-slate-50 p-3 sm:p-3.5 rounded-xl border border-slate-200 space-y-2.5 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                        <div class="flex justify-between sm:block">
+                            <span class="text-slate-400">사업장 / 장소</span>
+                            <span id="modalLocation" class="font-semibold text-slate-800 sm:block">-</span>
+                        </div>
+                        <div class="flex justify-between sm:block">
+                            <span class="text-slate-400">허가시간</span>
+                            <span id="modalTime" class="font-semibold text-slate-800 sm:block">-</span>
+                        </div>
+                        <div class="flex justify-between sm:block">
+                            <span class="text-slate-400">발주 / 감독자</span>
+                            <span id="modalSupervisor" class="font-semibold text-slate-800 sm:block">-</span>
+                        </div>
+                        <div class="flex justify-between sm:block">
+                            <span class="text-slate-400">협력사 / 소장</span>
+                            <span id="modalContractor" class="font-semibold text-slate-800 sm:block">-</span>
+                        </div>
                     </div>
-                    <div class="flex justify-between sm:block">
-                        <span class="text-slate-400">허가시간</span>
-                        <span id="modalTime" class="font-semibold text-slate-800 sm:block">-</span>
-                    </div>
-                    <div class="flex justify-between sm:block">
-                        <span class="text-slate-400">발주 / 감독자</span>
-                        <span id="modalSupervisor" class="font-semibold text-slate-800 sm:block">-</span>
-                    </div>
-                    <div class="flex justify-between sm:block">
-                        <span class="text-slate-400">협력사 / 소장</span>
-                        <span id="modalContractor" class="font-semibold text-slate-800 sm:block">-</span>
+                    <div class="pt-2 border-t border-slate-200 flex flex-wrap items-center gap-1.5">
+                        <span class="text-slate-500 font-semibold mr-1">허가 공종:</span>
+                        <div id="modalWorkTypeBadges" class="flex flex-wrap gap-1"></div>
                     </div>
                 </div>
 
-                <!-- 점검자 정보 입력 폼 (다회차 점검 기록용) -->
-                <div class="bg-blue-50/80 p-3.5 sm:p-4 rounded-xl border border-blue-200">
+                <!-- 1단계: 점검자 및 점검시간 기록 -->
+                <div class="bg-blue-50/70 p-3.5 sm:p-4 rounded-xl border border-blue-200">
                     <div class="flex items-center justify-between mb-3">
                         <h4 class="text-xs sm:text-sm font-bold text-blue-900 flex items-center">
-                            <i class="fa-solid fa-user-check mr-1.5 text-blue-600"></i>점검자 및 점검시간 기록
+                            <i class="fa-solid fa-user-check mr-1.5 text-blue-600"></i>1. 점검자 및 점검시간
                         </h4>
                         <span id="modalCheckRound" class="text-[11px] sm:text-xs font-bold bg-blue-600 text-white px-2.5 py-0.5 rounded-full">1회차 점검</span>
                     </div>
@@ -394,47 +535,68 @@ function doPost(e) {
                         <div class="flex items-end pt-1 sm:pt-0">
                             <button type="button" onclick="markAllAsPass()" class="w-full py-2.5 sm:py-2 px-3 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5">
                                 <i class="fa-solid fa-check-double"></i>
-                                <span>전체 항목 일괄 양호</span>
+                                <span>핵심항목 일괄 양호</span>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- 적용된 작업종류 태그 및 세부 공정/장비 선택 필터 -->
-                <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                    <div>
-                        <span class="text-xs font-bold text-slate-700 block mb-1.5">적용된 작업구분:</span>
-                        <div id="modalWorkTypeBadges" class="flex flex-wrap gap-1.5"></div>
+                <!-- 2단계: 공통 체크리스트 -->
+                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                    <div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs sm:text-sm font-bold text-slate-800 flex items-center">
+                                <i class="fa-solid fa-list-check text-blue-600 mr-1.5"></i>2. 공통 체크리스트
+                            </span>
+                            <p class="text-[11px] text-slate-500 mt-0.5">안전작업허가서 사전 안전조치 이행 여부 및 현장 공통 필수 감독사항을 확인합니다.</p>
+                        </div>
+                        <span class="text-[11px] font-bold text-slate-600 bg-white px-2 py-0.5 rounded-md border border-slate-200 shrink-0">필수 6항목</span>
                     </div>
-                    <div id="subCategorySelectorWrapper" class="pt-2 border-t border-slate-200 hidden">
-                        <span class="text-xs font-bold text-slate-700 block mb-1">
-                            <i class="fa-solid fa-sliders text-blue-600 mr-1"></i>세부 공정/장비 선택 <span class="font-normal text-slate-500">(현장 해당 항목 터치)</span>
-                        </span>
-                        <div id="subCategoryChips" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+                    <div id="checklistContainer" class="divide-y divide-slate-100">
+                        <!-- 자바스크립트로 6대 핵심 체크리스트 렌더링 -->
                     </div>
                 </div>
 
-                <!-- 동적 생성되는 안전점검표 리스트 -->
-                <div id="checklistContainer" class="space-y-3.5 sm:space-y-4">
-                    <!-- 자바스크립트로 카테고리별 체크리스트 렌더링 -->
+                <!-- 3단계: 작업 시 문제점 및 조치사항 (필요 시 기록 추가) -->
+                <div id="hazardActionCard" class="bg-amber-50/50 border border-amber-200 rounded-2xl p-3.5 sm:p-4 space-y-3 transition-colors">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-bold text-slate-800 flex items-center">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-500 mr-1.5"></i>3. 작업 시 문제점 및 조치사항
+                            </h4>
+                            <p class="text-[11px] text-slate-500 mt-0.5">현장 감독 중 문제점(위험요인)이 발생한 경우에만 <strong>[기록 추가]</strong>를 눌러 여러 건을 개별 기록하세요.</p>
+                        </div>
+                        <button type="button" onclick="addHazardRecord()" class="inline-flex items-center justify-center space-x-1.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition shrink-0 self-start sm:self-auto">
+                            <i class="fa-solid fa-plus"></i>
+                            <span>문제점 기록 추가</span>
+                        </button>
+                    </div>
+
+                    <!-- 기록된 문제점이 없을 때 안내 배너 -->
+                    <div id="noHazardBanner" class="bg-white/90 border border-slate-200 rounded-xl p-3 text-xs text-slate-500 flex items-center justify-between">
+                        <span><i class="fa-solid fa-circle-check text-emerald-500 mr-1.5"></i>현재 기록된 문제점 없음 (문제점 발생 시 상단 <strong>[+ 문제점 기록 추가]</strong> 버튼 클릭)</span>
+                    </div>
+
+                    <!-- 동적으로 추가되는 문제점 및 조치사항 리스트 컨테이너 -->
+                    <div id="hazardListContainer" class="space-y-3"></div>
                 </div>
 
-                <!-- 종합 특이사항 / 조치요구사항 -->
+                <!-- 4단계: 기타 사항 -->
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">특이사항 및 불량항목 조치내용</label>
-                    <textarea id="inspectionRemarks" rows="2" placeholder="현장 지도사항이나 불량 항목에 대한 즉시 조치 내용을 입력하세요..." class="w-full p-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">4. 기타 사항 (선택)</label>
+                    <textarea id="inspectionRemarks" rows="2" placeholder="현장 지도사항이나 기타 전달할 특이사항이 있는 경우 원문 그대로 입력하세요..." class="w-full p-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
                 </div>
 
             </div>
 
-            <!-- 모달 푸터 (모바일 하단 엄지 터치 최적화) -->
+            <!-- 모달 푸터 -->
             <div class="bg-slate-50 px-4 py-3 sm:px-5 sm:py-3.5 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-2.5 shrink-0 pb-safe">
                 <div class="text-xs text-slate-600 flex items-center justify-between w-full sm:w-auto sm:space-x-3 px-1">
-                    <span>점검 현황 요약</span>
-                    <div class="space-x-3">
-                        <span>양호: <strong id="livePassCount" class="text-emerald-600 text-sm">0</strong></span>
+                    <span>점검 요약</span>
+                    <div class="space-x-2.5">
+                        <span>양호: <strong id="livePassCount" class="text-emerald-600 text-sm">6</strong></span>
                         <span>불량: <strong id="liveFailCount" class="text-red-600 text-sm">0</strong></span>
-                        <span>해당없음: <strong id="liveNaCount" class="text-slate-500 text-sm">0</strong></span>
+                        <span>N/A: <strong id="liveNaCount" class="text-slate-500 text-sm">0</strong></span>
                     </div>
                 </div>
                 <div class="grid grid-cols-3 sm:flex gap-2 w-full sm:w-auto">
@@ -443,18 +605,18 @@ function doPost(e) {
                     </button>
                     <button onclick="submitInspection()" id="btnSubmitInspection" class="col-span-2 px-5 py-3 sm:py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-paper-plane"></i>
-                        <span>점검 저장 및 반영</span>
+                        <span>점검 및 조치 저장</span>
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- [MODAL 2] 점검 이력 상세 보기 모달 -->
+    <!-- [MODAL 2] 점검 및 조치 이력 상세 보기 모달 -->
     <div id="historyDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88dvh] flex flex-col overflow-hidden">
             <div class="bg-slate-800 text-white px-4 py-3.5 sm:px-5 flex justify-between items-center shrink-0">
-                <h3 class="font-bold text-base">점검 결과 상세 내역</h3>
+                <h3 class="font-bold text-base">안전점검 및 조치 상세 내역</h3>
                 <button onclick="closeHistoryDetailModal()" class="text-slate-400 hover:text-white p-1.5"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             <div id="historyDetailContent" class="p-4 sm:p-5 overflow-y-auto text-sm space-y-4 flex-grow">
@@ -468,382 +630,42 @@ function doPost(e) {
 
     <script>
         // ============================================================================
-        // 1. 실제 안전작업 허가 시스템 기반 체크리스트 마스터 데이터베이스 (계층형)
+        // 1. 현장 감독 핵심 체크리스트 (안전작업허가서 중복 제거, 6대 핵심 감독 항목)
         // ============================================================================
-        const MASTER_CHECKLIST_DATA = {
-            "TBM 진행 절차": {
-                icon: "fa-users-gear",
-                subCategories: {
-                    "공통사항": [
-                        "작업인원 건강상태 확인",
-                        "작업 구역 통제 및 간섭 여부 확인",
-                        "작업 절차 및 주요 위험요인 공유",
-                        "작업자 안전교육 및 안전조치 상태 확인",
-                        "작업 공도구 이상유무 및 보호구 착용 상태 확인",
-                        "사용 화학물질 확인 (MSDS 비치 상태 확인 등)",
-                        "작업 사고 위험 발견 시 즉시 작업중지권 활용 안내",
-                        "비상상황 시 대응 절차 공유",
-                        "작업자 의견 청취 및 작업자 서명 실시"
-                    ]
-                }
+        const CORE_SUPERVISION_CHECKLIST = [
+            {
+                id: "core_1",
+                title: "안전작업허가서 현장 비치 및 허가조건(사전 안전조치) 준수 여부",
+                desc: "허가서에 명시된 공종별(고소·화기·전기·중장비·밀폐·화학물질 등) 안전조치 이행 상태 확인"
             },
-            "일반위험": {
-                icon: "fa-shield-halved",
-                subCategories: {
-                    "공통사항": [
-                        "안전작업허가서 비치",
-                        "작업구역 內 외부인원 출입통제",
-                        "작업장 조도 확보 (150Lux 이상)",
-                        "작업종료 후 정리정돈",
-                        "등급별 작업감독자, 안전담당자 상주 확인"
-                    ]
-                }
+            {
+                id: "core_2",
+                title: "작업 전 TBM(안전점검회의) 실시 및 작업자 위험요인 공유 여부",
+                desc: "당일 작업절차, 핵심 위험요인, 작업중지권 안내 및 작업자 서명 확인"
             },
-            "고소": {
-                icon: "fa-person-falling",
-                subCategories: {
-                    "공통사항": [
-                        "안전모, 안전화, 안전대 착용",
-                        "상/하부 동시작업 금지",
-                        "실외 작업 시 우천, 강풍등의 기상 이상유무 확인",
-                        "특별안전보건교육 실시 (비계작업 → 협력사만 해당 : 간헐적 작업→2시간)",
-                        "정리정돈 조치"
-                    ],
-                    "사다리": [
-                        "2인 1조 작업",
-                        "아웃트리거 설치",
-                        "벌어짐 방지 와이어 설치",
-                        "최상부 1~2단 작업 금지",
-                        "2m 이상 작업 시 안전대 착용(위험 배관 고리 체결 금지)",
-                        "필요 시 공도구 이탈 방지끈 사용"
-                    ],
-                    "강관비계": [
-                        "상부 안전난간 및 발끝막이판(동일 용도 러쉘망 가능) 설치",
-                        "흔들림 없도록 시설물 고정 등 조치",
-                        "작업발판은 개구부가 없도록 빈틈 없이 설치",
-                        "작업지휘자 배치",
-                        "추락방지용 안전대 착용",
-                        "하단부 깔판(밀받침 철물), 받침목등 사용 후 밑둥잡이 설치",
-                        "기둥 간격은 띠장방향(1.5~1.8m) 장선(1.5m이하)",
-                        "기둥 최고점에서 아래방향으로 31m넘을시 2본의 강관사용",
-                        "띠장간격은 1.5m 이하, 지상에서 첫번째 띠장은 2m이하",
-                        "벽연결은 수직x수평으로 5x5이내마다 설치",
-                        "가새는 10m마다 45도 각도로 처마방향 설치",
-                        "비계기둥간 적재하중은 400kg 이하",
-                        "상부난간(90~120cm) 중간난간대(45~60cm) 설치"
-                    ],
-                    "말비계(우마)": [
-                        "표준 안전난간 및 발끝막이판 설치(높이 1m 이상)",
-                        "하단 미끄럼 방지장치 및 벌어짐 방지장치 설치",
-                        "추락방지용 안전대 착용",
-                        "실외작업 시 우천, 강풍 등의 기상상태 확인",
-                        "낙상경보기 설치 확인 및 양 끝단 작업 금지"
-                    ],
-                    "BT비계(이동식 비계)": [
-                        "인원 탑승상태로 이동금지",
-                        "전도방지 조치(바퀴 : 브레이크, 쇄기) 고정 확인",
-                        "아웃트리거 4면 설치",
-                        "작업발판은 안전인증시험에 합격된 재료 사용",
-                        "최하단 층 수평교차가새 설치여부"
-                    ],
-                    "테이블리프트": [
-                        "작동 전 기능 이상여부 확인",
-                        "바닥 평탄 및 장애물 유무 확인",
-                        "과상승방지봉 설치 확인 (난간 모서리 4개소, 60cm이상)",
-                        "작업지휘자 배치",
-                        "추락방지용 안전대 착용",
-                        "안전인증서/보험/작업자명/제원표 부착 확인",
-                        "비상정지 스위치/풋스위치 등 안전장치 이상유무 확인",
-                        "추락 방지 체인 설치 및 탑승 후 문 고정",
-                        "풋스위치 덮개설치",
-                        "탑승인원 : 2명 이하"
-                    ],
-                    "고소작업차": [
-                        "작업계획서 작성",
-                        "작업장 주변 위험지면, 물체, 건물유무 확인",
-                        "작업대 밖으로 공구 또는 개인장비 돌출 여부",
-                        "타이어 압력 및 손상여부 확인",
-                        "유도자 배치",
-                        "차량 고임목 설치",
-                        "안전난간 후면부에 안전대 고리 체결"
-                    ]
-                }
+            {
+                id: "core_3",
+                title: "개인보호구 적정 착용 상태 (안전모, 안전화, 안전대, 보안경 등)",
+                desc: "작업 특성에 맞는 보호구 지급 및 올바른 체결·착용 상태 확인"
             },
-            "지게차(중장비)": {
-                icon: "fa-truck-ramp-box",
-                subCategories: {
-                    "공통사항": [
-                        "작업계획서 작성",
-                        "운전자 면허증, 보험증, 차량등록증 확인",
-                        "신호수 배치",
-                        "주변 지형/지반 등 장애물(전선, 설비 등) 유무 파악",
-                        "실외작업 시 우천, 강풍 등의 기상상태 확인",
-                        "정리정돈 조치",
-                        "특별안전보건교육 실시(크레인, 굴삭기 → 협력사만 해당 : 간헐적 작업→2시간)",
-                        "사업장 내 제한속도 준수 (10km/h 이하)"
-                    ],
-                    "지게차": [
-                        "작업계획서 작성",
-                        "안전벨트, 전조등·방향지시등, 제동장치, 바퀴 확인",
-                        "후진경보등 및 경광등 설치 확인",
-                        "전도방지(로드 포스트)기구 설치",
-                        "제품 무게중심/포크위치 등 안전표시 상태 확인",
-                        "적정 팔레트 사용(손상,변형 또는 부식 등)",
-                        "지게차 포크 보양 상태 확인"
-                    ],
-                    "크레인": [
-                        "작업계획서 작성",
-                        "노면 확인 및 아웃트리거 최대 확장상태 확인",
-                        "권과/과부하방지장치, 비상정지장치, 후크 해지장치 점검",
-                        "와이어로프, 슬링벨트 등의 상태 점검",
-                        "전도방지 아웃트리거(침하방지판 전용철물 사용)"
-                    ],
-                    "굴삭기": [
-                        "후진 경보음, 버켓 안전핀, 제동장치, 유압호스 점검",
-                        "굴착 전 지하 매설물 유무 파악",
-                        "파쇄 작업 시 귀마개, 보안경, 안전모 착용"
-                    ],
-                    "펌프카": [
-                        "콘크리트 타설 시 호스 고정상태 확인",
-                        "전도방지 아웃트리거(침하방지판 전용철물 사용)",
-                        "고임목 설치"
-                    ],
-                    "덤프트럭/레미콘": [
-                        "작업장소 지형 및 지반상태 점검",
-                        "차량 브레이크, 전조등, 클러치 등 상태 확인"
-                    ]
-                }
+            {
+                id: "core_4",
+                title: "작업구역 구획 통제 및 감시인·신호수 배치 적정 여부",
+                desc: "외부인 출입통제, 상·하부 동시작업 방지, 화기감시자 및 중장비 신호수 배치 확인"
             },
-            "전기": {
-                icon: "fa-bolt",
-                subCategories: {
-                    "공통사항": [
-                        "작업 대상 설비, 차단기 및 전원 공급경로 확인",
-                        "전원 차단 및 LOTO(잠금·표지) 실시",
-                        "검전기를 이용한 무전압 상태 확인",
-                        "절연용 보호구 및 전기작업용 공구 적정성 확인",
-                        "전기 유자격자 및 인정인원 작업 여부 확인",
-                        "활선부 및 충전부 노출 여부 확인",
-                        "전원 ON/OFF 시 원익 담당자 입회 및 안전상태 확인",
-                        "작업 완료 후 결선상태·판넬 시건 및 정리정돈 확인",
-                        "작업 특성에 따라 활선경보기, 무전기 등 필요한 안전장비 구비",
-                        "정리정돈 조치",
-                        "특별안전보건교육 실시(협력사만 해당 : 간헐적 작업→2시간)"
-                    ],
-                    "특고압 (22.9kV 이상)": [
-                        "잔류전하 방전 및 단락접지 상태 확인",
-                        "충전부 접근한계거리 90cm 이상 확보 여부 확인",
-                        "절연방호구 및 방호장치 설치상태 확인",
-                        "작업책임자 및 감시자 지정 여부 확인",
-                        "작업구역 출입통제 및 안전표지 설치 여부 확인"
-                    ],
-                    "분전반 결선": [
-                        "단락·누전 및 오결선 위험 여부 확인",
-                        "전기작업에 따른 설비 불시기동 가능성 확인",
-                        "전원 투입 전 결선 및 접속상태 확인",
-                        "활선작업 시 충전부 방호 및 접촉방지 조치 확인",
-                        "가스설비 및 안전장치 오작동 가능성 확인"
-                    ],
-                    "일반 전기 작업": [
-                        "전원회로와 신호회로 구분 및 오결선 방지",
-                        "작업에 따른 PLC·센서·통신 신호 이상 여부 확인",
-                        "작업 후 설비 제어 및 계측기능 정상 여부 확인",
-                        "케이블 포설 시 눌림·꺾임·피복손상 방지"
-                    ]
-                }
+            {
+                id: "core_5",
+                title: "사용 장비·공도구 및 가설구조물 안전상태 이상 유무",
+                desc: "비계·고소작업대·사다리 전도방지, 방호덮개, LOTO 잠금, 소화기 비치 등 확인"
             },
-            "화기": {
-                icon: "fa-fire-flame-curved",
-                subCategories: {
-                    "공통사항": [
-                        "작업장 반경 11M이내 인화성, 가연성 물질 제거",
-                        "작업장 주변 소화기 2대 이상 비치",
-                        "화기감시자 배치",
-                        "불티비산방지조치 설치 (KFI 인증 용접방화포, 역화방지기구 등)",
-                        "국소배기 장치 설치(냄새 발생 등)",
-                        "작업 구역 內 산소/복합가스농도 측정",
-                        "안전보호구(보안면/보안경/용접장갑 등) 착용",
-                        "밸브 차단 또는 명판 설치 시 밸브잠금 표시 설치",
-                        "정리정돈 조치",
-                        "비상구 위치 확인",
-                        "유증기·연기·불꽃·열발생 등 화재감지기 오작동 요인 발생 시 사전 소방시설 제어 여부 (소방안전관리자 승인 必)"
-                    ],
-                    "그라인더/연마기": [
-                        "핸드 그라인더에 방호덮개 부착 확인",
-                        "숫돌 외관상태 확인 (갈라짐, 이빠짐, 흠 등 균열 및 마모)",
-                        "전원 플러그 파손 여부 확인",
-                        "이중절연구조 제품 사용 확인",
-                        "전원 코드선 피복 상태 확인",
-                        "핸드그라인더 숫돌 사용 허용속도 확인",
-                        "작업장소 내 가연물질 확인",
-                        "가공물이 견고하게 고정되었는지 확인",
-                        "보호구 착용 상태 확인 (보안경, 방진마스크)"
-                    ],
-                    "용접기(아크/산소/알곤)": [
-                        "작업 전 배관 또는 용기 내부 Purge 상태 확인",
-                        "용접기 외관상태 및 외함 접지상태 확인",
-                        "가스용기 전도예방조치 실시",
-                        "압력계, 압력조정기 상태 확인"
-                    ],
-                    "산소절단기": [
-                        "가스용기 전도예방조치 실시",
-                        "압력계, 압력조정기 상태 확인",
-                        "역화방지기 설치"
-                    ]
-                }
-            },
-            "화학물질 취급": {
-                icon: "fa-flask-vial",
-                subCategories: {
-                    "공통사항": [
-                        "안전보호구(내화학복,내산장갑,고글보안경 등) 착용",
-                        "냄새발생 등 작업은 사전 공지 진행",
-                        "소화기 비치",
-                        "비상샤워시설 위치 확인",
-                        "정리정돈 조치",
-                        "위험물 보관함 內 화학물질 보관 및 보관 상태 확인",
-                        "가스감지기 및 누출센서 상태 확인",
-                        "비상구 위치 확인",
-                        "작업 전 취급 화학물질 MSDS 교육 실시",
-                        "작업 구역 MSDS 비치 및 경고표지 부착 확인"
-                    ],
-                    "실린더, Part 교체": [
-                        "전면형 방독면, 내화학복, 내산장갑 등 작업에 맞는 보호구 착용",
-                        "잔압 제거 후 밸브 잠금 상태 및 레귤레이터 확인",
-                        "배관 內 잔여물질 중화 및 제거 확인",
-                        "실린더 용기 이동 시 전도방지 조치",
-                        "공병/실병 실명제 표기 확인",
-                        "Leak 확인 및 Exhaust 정상 동작 확인"
-                    ],
-                    "Cleaning": [
-                        "작업 시 이동식 국소배기 장치 설치",
-                        "Chemical 작업 시 바닥에 비닐 및 흡수포 사용",
-                        "방독면, 내화학복, 내산장갑 등 작업에 맞는 보호구 착용",
-                        "작업과 관련된 설비 및 UT설비에 '작업진행' 표기",
-                        "폐기물(사용된 흡착제 등) 발생 시 담당자 확인 후 지정폐기물로 처리",
-                        "독성 등의 유해가스 라인 끝단 End Cap 설치",
-                        "화학물질 처리 시 조작밸브는 담당자 外 조작금지",
-                        "작업(파우더) 중 분진 또는 흄 등이 발생할 경우 전면형 방독면 착용",
-                        "철거 예정 라인은 Marking 표기"
-                    ],
-                    "도장작업 (페인트, 에폭시, 우레탄)": [
-                        "국소배기장치 등 환기장치 설치 (냄새 발생 등)",
-                        "작업구역 점화원 제거 확인 (모든 화기 제거)",
-                        "방독마스크, 보안경, 내화학성 장갑 등 보호구 착용",
-                        "양생 기간 안내 표지 부착 확인"
-                    ],
-                    "SCR 해체/세척": [
-                        "설비 내 잔류가스 압력 및 약액 제거상태 확인",
-                        "가스 공급 차단 및 LOTO(잠금 표지) 실시",
-                        "배관 Parts 분해 전 잔류물 및 누출 가능성 확인",
-                        "국소배기 환기설비 정상 작동 및 적정 보호구 착용 확인",
-                        "분해 세척 중 유해물질 비산 누출 방지조치 확인",
-                        "세척액 폐액 및 잔류물 적정 처리 여부 확인",
-                        "Parts 배관 세척 및 잔류물 제거상태 확인",
-                        "재조립 후 배관 연결부 누출 여부 확인"
-                    ],
-                    "유해화학물질 장비 Test": [
-                        "사용 가스의 유해 위험성 및 작업방법 확인 (MSDS 확인)",
-                        "가스 공급·배출 경로 및 배관 밸브 연결상태 확인",
-                        "가스검지기 및 국소배기 환기설비 정상 작동 확인",
-                        "스크러버 운전상태(순환수 약액 Drain 등) 확인",
-                        "가스 비상차단밸브 및 안전장치 작동상태 확인",
-                        "적정 개인보호구 착용 및 비상대응 장비 구비 확인",
-                        "가스 압력 유량 및 스크러버 운전상태 주기적 확인",
-                        "가스 누출·검지기 경보 등 이상 발생 시 가스 공급 차단 및 비상조치 실시",
-                        "가스 공급 차단 및 잔류가스 제거·배출상태 확인",
-                        "배관·설비 누출 여부 및 작업장 가스농도 확인 후 작업 종료",
-                        "장시간 운전 시 가스 공급 및 스크러버 상태 주기적 점검 여부 확인",
-                        "비상연락체계 및 당직근무자 현황 파악"
-                    ]
-                }
-            },
-            "그레이팅(개구부)": {
-                icon: "fa-border-all",
-                subCategories: {
-                    "공통사항": [
-                        "안전펜스를 4면으로 완전 결속",
-                        "OPEN구간 관리자 상주(1M이내)",
-                        "관리자 출입통제 역할 업무 수행",
-                        "개구부 임시 덮개 설치 시 표지 부착 (개구부 추락주의)",
-                        "안전모/안전화/안전벨트 착용",
-                        "정리정돈 조치"
-                    ]
-                }
-            },
-            "밀폐": {
-                icon: "fa-lungs",
-                subCategories: {
-                    "공통사항": [
-                        "내부환기장치 작동상태 체크 및 환기가동",
-                        "산소농도 및 유해가스 측정 및 기록",
-                        "통신수단, 구조장비 및 안전대 비치",
-                        "출입구 감시인 배치",
-                        "가연성 물질 용기 내 방폭기계기구 사용",
-                        "각종 배관밸브 및 펌프 등 차단, 맹판설치",
-                        "소화기 비치 (2개)",
-                        "작업구역 조도 확보 (조명기구 비치 등)",
-                        "산소공급기 또는 공기공급식 호흡용보호구 비치 (1개/인)",
-                        "밀폐공간 출입금지조치 및 경고표시 부착 상태 확인",
-                        "특별안전보건교육 실시(협력사만 해당 : 간헐적 작업→2시간)",
-                        "정리정돈 조치"
-                    ]
-                }
-            },
-            "배관공사": {
-                icon: "fa-wrench",
-                subCategories: {
-                    "SUS배관": [
-                        "개인 보호구 착용 확인 (안전모, 안전화, 용접작업 시 용접 보호구)",
-                        "배관 절단 및 가공 작업 전 공도구 점검 확인 (직쏘, 핵쏘, 그라인더, 리머 등)",
-                        "중량물 운반 2인 1조 작업 진행"
-                    ],
-                    "PVC배관": [
-                        "개인보호구 착용 확인 (안전모, 안전화, PVC본드 사용 시 방독마스크, 보안경, 장갑 등)",
-                        "PVC본드 및 프라이머 사용 시 주변 환기 실시",
-                        "배관 절단 시 손가락 끼임 주의",
-                        "작업장 주변 정리정돈 확인"
-                    ],
-                    "덕트배관": [
-                        "개인 보호구 착용 확인 (안전모, 안전화, 2m 이상 작업 시 안전대 등)",
-                        "사다리 및 작업대 사용 시 고정 확인",
-                        "전동 공도구 상태 점검 확인",
-                        "상부 작업 시 수공구 낙하방지끈 체결",
-                        "덕트 내부 작업 시 충분한 환기 실시"
-                    ],
-                    "배관 철거, 수정": [
-                        "배관 내 잔압 및 잔여 물질 제거 확인",
-                        "철거 배관 이동 시 대차 사용 또는 최소 2인 1조 작업 진행",
-                        "배관 절단 작업 시 분진 제거 및 방호조치 실시",
-                        "폐기물 발생 시 성상에 따라 폐기 실시"
-                    ]
-                }
-            },
-            "자동화로봇": {
-                icon: "fa-robot",
-                subCategories: {
-                    "공통사항": [
-                        "2인 1조 작업 준수",
-                        "안전매트, 광전자센서, 인터락 등 방호장치 작동 상태 확인",
-                        "작업 중 방호장치 임의 해제 금지",
-                        "비상정지장치 작동 상태 확인",
-                        "안전휀스 내부 진입 시 안전모 필수 착용",
-                        "점검, 유지보수 등 작업 시 전원 차단 및 LOTO 및 작업중 표지판 설치 확인",
-                        "정기 안전검사 실시 여부 확인"
-                    ]
-                }
+            {
+                id: "core_6",
+                title: "작업장 정리정돈 및 비상대응(비상구·MSDS·연락체계) 확보 여부",
+                desc: "통로 확보, 가연물/잔여물 정리 및 비상시 대피·보고체계 숙지 확인"
             }
-        };
+        ];
 
-        // 피봇테이블용 전체 열 키 목록 생성 ([작업구분-상세구분] 점검항목)
-        const ALL_COLUMN_KEYS = [];
-        Object.entries(MASTER_CHECKLIST_DATA).forEach(([catName, catObj]) => {
-            Object.entries(catObj.subCategories).forEach(([subName, items]) => {
-                items.forEach(q => {
-                    ALL_COLUMN_KEYS.push(`[${catName}-${subName}] ${q}`);
-                });
-            });
-        });
+        const ALL_COLUMN_KEYS = CORE_SUPERVISION_CHECKLIST.map(c => c.title);
 
         // ============================================================================
         // 2. 초기 샘플 작업 데이터 (일일 기준정보)
@@ -968,47 +790,47 @@ function doPost(e) {
                 contractorSup: "김충수",
                 riskGrade: "B",
                 workTypes: "TBM 진행 절차, 일반위험, 밀폐"
-            },
-            {
-                workDate: "2026-11-09",
-                permitNo: "2026-제조팀-00191",
-                site: "진위 사업장",
-                period: "2026-11-09 ~ 2026-11-13",
-                permitTime: "04:30 ~ 22:30",
-                location: "1F 반출입구",
-                workName: "출하 및 물류 업무 진행",
-                dept: "제조팀",
-                supervisor: "박육송",
-                contractor: "(주)고덕명성로지스",
-                contractorSup: "이태준",
-                riskGrade: "C",
-                workTypes: "TBM 진행 절차, 일반위험, 지게차(중장비)"
             }
         ];
 
+        const WORK_TYPE_OPTIONS = [
+            "고소", "지게차(중장비)", "전기", "화기", "화학물질 취급",
+            "그레이팅(개구부)", "밀폐", "배관공사", "자동화로봇"
+        ];
+
         // ============================================================================
-        // 3. 애플리케이션 상태 관리 (기본 Apps Script URL 고정)
+        // 3. 애플리케이션 상태 관리
         // ============================================================================
         const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyuqPuoVo3N5CtxBBKnwcF0RkqzUhjiUMnpRkmmO3GAYO1x0S-DW6xn8V0moKvWkK37kw/exec";
 
+        function getTodayDateString() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
         let appState = {
             tasks: [...DEFAULT_TASKS],
-            inspections: [], // 누적 점검 이력 배열
-            selectedDate: "2026-11-06",
+            inspections: [],
+            selectedDate: getTodayDateString(),
             gasUrl: DEFAULT_GAS_URL,
             currentModalTask: null,
-            activeMainCategories: [],
-            activeSubSelections: {}, // { "고소": ["공통사항", "사다리"], ... }
-            currentChecklistItems: []
+            currentChecklistItems: [],
+            hazardRecords: [] // [{ id, issue, action, status }]
         };
 
         // ============================================================================
         // 4. 초기화 및 이벤트 바인딩
         // ============================================================================
         document.addEventListener('DOMContentLoaded', () => {
-            // 로컬 캐시된 점검이력 우선 복원 (시트 동기화 전 즉시 표시용)
+            // 앱 실행 시 항상 오늘 날짜를 기본값으로 설정
+            appState.selectedDate = getTodayDateString();
+
+            // 로컬 캐시된 점검이력 우선 복원
             try {
-                const cachedInspections = localStorage.getItem('safety_app_inspections');
+                const cachedInspections = localStorage.getItem('safety_app_inspections_v3');
                 if (cachedInspections) {
                     appState.inspections = JSON.parse(cachedInspections);
                 }
@@ -1026,9 +848,9 @@ function doPost(e) {
                 updateConnectionBadge(true);
             }
 
-            // 공종 필터 드롭다운 옵션 자동 생성
+            // 공종 필터 드롭다운 옵션 생성
             const workTypeSelect = document.getElementById('workTypeFilterSelect');
-            Object.keys(MASTER_CHECKLIST_DATA).forEach(catName => {
+            WORK_TYPE_OPTIONS.forEach(catName => {
                 const opt = document.createElement('option');
                 opt.value = catName;
                 opt.textContent = catName;
@@ -1046,6 +868,7 @@ function doPost(e) {
             workTypeSelect.addEventListener('change', renderTaskList);
             document.getElementById('riskFilterSelect').addEventListener('change', renderTaskList);
             document.getElementById('historyDateFilter').addEventListener('change', renderHistoryTable);
+            document.getElementById('historyStatusFilter').addEventListener('change', renderHistoryTable);
 
             updateHistoryBadges();
             renderTaskList();
@@ -1106,15 +929,16 @@ function doPost(e) {
                 return matchRisk && matchWorkType && matchKeyword;
             });
 
-            // 요약 통계 업데이트
-            const inspectedPermitSet = new Set(
-                appState.inspections.filter(i => i.workDate === appState.selectedDate).map(i => i.permitNo)
-            );
-            const totalChecksToday = appState.inspections.filter(i => i.workDate === appState.selectedDate).length;
+            // 요약 통계 업데이트 (금일 작업 / 점검 완료 / 조치 필요)
+            const todayInspections = appState.inspections.filter(i => i.workDate === appState.selectedDate);
+            const inspectedPermitSet = new Set(todayInspections.map(i => i.permitNo));
+            const pendingActionsToday = todayInspections.filter(
+                i => i.hasHazard && (i.actionStatus === '조치중' || i.actionStatus === '작업중지')
+            ).length;
 
             document.getElementById('statTotalTasks').textContent = `${dailyTasks.length}건`;
             document.getElementById('statInspectedTasks').textContent = `${inspectedPermitSet.size}건`;
-            document.getElementById('statTotalChecks').textContent = `${totalChecksToday}회`;
+            document.getElementById('statPendingActions').textContent = `${pendingActionsToday}건`;
 
             if (filtered.length === 0) {
                 container.innerHTML = `
@@ -1123,7 +947,7 @@ function doPost(e) {
                             <i class="fa-regular fa-folder-open"></i>
                         </div>
                         <p class="text-sm font-bold text-slate-700">선택한 기준일(${appState.selectedDate})에 조건과 일치하는 작업이 없습니다.</p>
-                        <p class="text-xs text-slate-500 mt-1">다른 작업일 또는 필터를 선택하거나 [시트연동] 탭에서 작업목록을 업데이트해주세요.</p>
+                        <p class="text-xs text-slate-500 mt-1">상단 날짜를 변경하거나 [시트연동] 탭에서 작업목록을 업데이트해주세요.</p>
                     </div>
                 `;
                 return;
@@ -1138,22 +962,33 @@ function doPost(e) {
             container.innerHTML = filtered.map(task => {
                 const taskChecks = appState.inspections.filter(i => i.workDate === task.workDate && i.permitNo === task.permitNo);
                 const checkCount = taskChecks.length;
-                const lastCheck = checkCount > 0 ? taskChecks[checkCount - 1] : null;
+                const lastCheck = checkCount > 0 ? taskChecks[0] : null;
+                const hasUnresolvedHazard = taskChecks.some(c => c.hasHazard && (c.actionStatus === '조치중' || c.actionStatus === '작업중지'));
                 const riskClass = riskColors[task.riskGrade] || riskColors.C;
                 const typeTags = task.workTypes.split(',').map(s => s.trim()).filter(Boolean);
 
+                let cardBorder = 'border-slate-200';
+                if (hasUnresolvedHazard) cardBorder = 'border-amber-400 ring-1 ring-amber-200';
+                else if (checkCount > 0) cardBorder = 'border-emerald-300';
+
                 return `
-                    <div class="bg-white rounded-2xl border ${checkCount > 0 ? 'border-emerald-300' : 'border-slate-200'} shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden">
+                    <div class="bg-white rounded-2xl border ${cardBorder} shadow-sm hover:shadow-md transition flex flex-col justify-between overflow-hidden">
                         <div class="p-4 space-y-3">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <span class="px-2 py-0.5 bg-slate-900 text-white text-[11px] font-bold rounded">${task.permitNo}</span>
                                     <span class="px-2 py-0.5 text-[11px] font-bold rounded border ${riskClass}">등급 ${task.riskGrade}</span>
                                 </div>
-                                ${checkCount > 0
-                                    ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-full shrink-0"><i class="fa-solid fa-circle-check mr-1"></i>${checkCount}회 점검완료</span>`
-                                    : `<span class="px-2 py-0.5 bg-slate-100 text-slate-500 text-[11px] font-semibold rounded-full shrink-0">미점검</span>`
-                                }
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${hasUnresolvedHazard
+                                        ? `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[11px] font-bold rounded-full"><i class="fa-solid fa-triangle-exclamation mr-1"></i>조치필요</span>`
+                                        : ''
+                                    }
+                                    ${checkCount > 0
+                                        ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[11px] font-bold rounded-full"><i class="fa-solid fa-circle-check mr-1"></i>${checkCount}회 점검</span>`
+                                        : `<span class="px-2 py-0.5 bg-slate-100 text-slate-500 text-[11px] font-semibold rounded-full">미점검</span>`
+                                    }
+                                </div>
                             </div>
 
                             <div>
@@ -1176,7 +1011,7 @@ function doPost(e) {
                             </div>
                             <button onclick="openInspectionModal('${task.workDate}', '${task.permitNo}')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5 shrink-0">
                                 <i class="fa-solid fa-clipboard-check"></i>
-                                <span>${checkCount > 0 ? '추가 점검하기' : '안전점검 시작'}</span>
+                                <span>${checkCount > 0 ? '추가 점검·조치' : '안전점검 시작'}</span>
                             </button>
                         </div>
                     </div>
@@ -1185,7 +1020,7 @@ function doPost(e) {
         }
 
         // ============================================================================
-        // 6. 안전작업 점검표 모달 제어 및 계층형 체크리스트 생성
+        // 6. 핵심 체크리스트 & 위험요인/개선조치 모달 제어
         // ============================================================================
         function openInspectionModal(workDate, permitNo) {
             const task = appState.tasks.find(t => t.workDate === workDate && t.permitNo === permitNo);
@@ -1193,7 +1028,6 @@ function doPost(e) {
 
             appState.currentModalTask = task;
 
-            // 기존 점검 회차 계산
             const prevChecks = appState.inspections.filter(i => i.workDate === workDate && i.permitNo === permitNo);
             const nextRound = prevChecks.length + 1;
 
@@ -1207,189 +1041,82 @@ function doPost(e) {
             document.getElementById('modalContractor').textContent = `${task.contractor} (${task.contractorSup})`;
             document.getElementById('modalCheckRound').textContent = `${nextRound}회차 점검`;
 
+            const typeTags = task.workTypes.split(',').map(s => s.trim()).filter(Boolean);
+            document.getElementById('modalWorkTypeBadges').innerHTML = typeTags.map(tag =>
+                `<span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-md">${tag}</span>`
+            ).join('');
+
             // 현재 시간 기본 세팅
             const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            document.getElementById('inspectionTimeInput').value = `${hh}:${mm}`;
+            document.getElementById('inspectionTimeInput').value =
+                `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            // 핵심 6대 체크리스트 초기화 (기본: 양호)
+            appState.currentChecklistItems = CORE_SUPERVISION_CHECKLIST.map(c => ({
+                id: c.id,
+                title: c.title,
+                desc: c.desc,
+                status: 'PASS'
+            }));
+
+            // 문제점 및 조치사항 목록 초기화 (기본 0건 - 필요 시 기록 추가)
+            appState.hazardRecords = [];
             document.getElementById('inspectionRemarks').value = '';
+            renderHazardRecords();
 
-            // 작업종류 파싱 및 매칭
-            const rawTypes = task.workTypes.split(',').map(s => s.trim()).filter(Boolean);
-            const matchedCategories = [];
-            rawTypes.forEach(rt => {
-                const found = Object.keys(MASTER_CHECKLIST_DATA).find(
-                    key => key.toLowerCase() === rt.toLowerCase() || key.includes(rt) || rt.includes(key)
-                );
-                if (found && !matchedCategories.includes(found)) {
-                    matchedCategories.push(found);
-                }
-            });
-
-            if (matchedCategories.length === 0) {
-                matchedCategories.push("TBM 진행 절차", "일반위험");
-            }
-
-            appState.activeMainCategories = matchedCategories;
-            appState.activeSubSelections = {};
-
-            // 각 카테고리별 기본 상세구분 선택 (공통사항 우선, 없으면 첫 번째 상세구분)
-            matchedCategories.forEach(cat => {
-                const subs = Object.keys(MASTER_CHECKLIST_DATA[cat].subCategories);
-                if (subs.includes("공통사항")) {
-                    appState.activeSubSelections[cat] = ["공통사항"];
-                } else if (subs.length > 0) {
-                    appState.activeSubSelections[cat] = [subs[0]];
-                }
-            });
-
-            // 적용된 작업구분 뱃지 렌더링
-            document.getElementById('modalWorkTypeBadges').innerHTML = matchedCategories.map(cat => {
-                const icon = MASTER_CHECKLIST_DATA[cat]?.icon || 'fa-check-circle';
-                return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white"><i class="fa-solid ${icon} mr-1.5"></i>${cat}</span>`;
-            }).join('');
-
-            renderSubCategoryChips();
-            rebuildChecklistFromSelection();
+            renderChecklistUI();
+            updateLiveSummary();
 
             document.getElementById('inspectionModal').classList.remove('hidden');
             document.body.style.overflow = 'hidden';
         }
 
-        function renderSubCategoryChips() {
-            const wrapper = document.getElementById('subCategorySelectorWrapper');
-            const chipsContainer = document.getElementById('subCategoryChips');
-            const chipHtmlList = [];
-
-            appState.activeMainCategories.forEach(cat => {
-                const subs = Object.keys(MASTER_CHECKLIST_DATA[cat].subCategories);
-                // 세부 공정이 2개 이상이거나 공통사항 외 세부장비가 있는 경우 칩 표시
-                if (subs.length > 1 || (subs.length === 1 && subs[0] !== '공통사항')) {
-                    subs.forEach(sub => {
-                        const isSelected = (appState.activeSubSelections[cat] || []).includes(sub);
-                        chipHtmlList.push(`
-                            <button type="button" onclick="toggleSubCategory('${cat}', '${sub}')"
-                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center space-x-1 ${
-                                    isSelected
-                                        ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
-                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-                                }">
-                                <i class="fa-solid ${isSelected ? 'fa-square-check text-emerald-400' : 'fa-square text-slate-300'}"></i>
-                                <span>[${cat}] ${sub}</span>
-                            </button>
-                        `);
-                    });
-                }
-            });
-
-            if (chipHtmlList.length > 0) {
-                wrapper.classList.remove('hidden');
-                chipsContainer.innerHTML = chipHtmlList.join('');
-            } else {
-                wrapper.classList.add('hidden');
-                chipsContainer.innerHTML = '';
-            }
-        }
-
-        function toggleSubCategory(cat, sub) {
-            const current = appState.activeSubSelections[cat] || [];
-            if (current.includes(sub)) {
-                if (current.length === 1) {
-                    showToast('최소 1개 이상의 세부 구분이 선택되어야 합니다.', 'warning');
-                    return;
-                }
-                appState.activeSubSelections[cat] = current.filter(s => s !== sub);
-            } else {
-                appState.activeSubSelections[cat] = [...current, sub];
-            }
-            renderSubCategoryChips();
-            rebuildChecklistFromSelection();
-        }
-
-        function rebuildChecklistFromSelection() {
-            // 기존 입력된 응답 상태 보존
-            const prevStatusMap = {};
-            appState.currentChecklistItems.forEach(item => {
-                prevStatusMap[item.colKey] = item.status;
-            });
-
-            const newItems = [];
-            appState.activeMainCategories.forEach(cat => {
-                const selectedSubs = appState.activeSubSelections[cat] || [];
-                selectedSubs.forEach(sub => {
-                    const questions = MASTER_CHECKLIST_DATA[cat]?.subCategories[sub] || [];
-                    questions.forEach(q => {
-                        const colKey = `[${cat}-${sub}] ${q}`;
-                        newItems.push({
-                            id: `chk_${newItems.length}`,
-                            category: `${cat} > ${sub}`,
-                            colKey: colKey,
-                            question: q,
-                            status: prevStatusMap[colKey] || 'PASS' // 기본값 PASS 또는 미선택 처리 가능 (현장 편의상 기본 PASS 또는 선택)
-                        });
-                    });
-                });
-            });
-
-            appState.currentChecklistItems = newItems;
-            renderChecklistUI();
-            updateLiveSummary();
-        }
-
         function renderChecklistUI() {
             const container = document.getElementById('checklistContainer');
-            // 카테고리별 그룹핑
-            const grouped = {};
-            appState.currentChecklistItems.forEach((item, idx) => {
-                if (!grouped[item.category]) grouped[item.category] = [];
-                grouped[item.category].push({ ...item, index: idx });
-            });
-
-            container.innerHTML = Object.entries(grouped).map(([catTitle, items]) => `
-                <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                    <div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                        <span class="text-xs sm:text-sm font-bold text-slate-800">${catTitle}</span>
-                        <span class="text-[11px] font-semibold text-slate-500">${items.length}개 항목</span>
+            container.innerHTML = appState.currentChecklistItems.map((it, idx) => `
+                <div class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${it.status === 'FAIL' ? 'bg-red-50/50' : ''}">
+                    <div class="space-y-0.5">
+                        <p class="text-xs sm:text-sm text-slate-800 font-bold leading-snug">
+                            <span class="text-blue-600 mr-1">${idx + 1}.</span>${it.title}
+                        </p>
+                        <p class="text-[11px] text-slate-500 leading-snug">${it.desc}</p>
                     </div>
-                    <div class="divide-y divide-slate-100">
-                        ${items.map(it => `
-                            <div class="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                                <p class="text-xs sm:text-sm text-slate-800 font-medium leading-snug">
-                                    <span class="text-slate-400 font-bold mr-1">${it.index + 1}.</span>${it.question}
-                                </p>
-                                <div class="grid grid-cols-3 gap-1.5 shrink-0 w-full sm:w-56">
-                                    <button type="button" onclick="setItemStatus(${it.index}, 'PASS')"
-                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
-                                            it.status === 'PASS'
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'
-                                        }">양호</button>
-                                    <button type="button" onclick="setItemStatus(${it.index}, 'FAIL')"
-                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
-                                            it.status === 'FAIL'
-                                                ? 'bg-red-600 text-white border-red-600 shadow-sm'
-                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-red-50'
-                                        }">불량</button>
-                                    <button type="button" onclick="setItemStatus(${it.index}, 'NA')"
-                                        class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
-                                            it.status === 'NA'
-                                                ? 'bg-slate-600 text-white border-slate-600 shadow-sm'
-                                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                                        }">해당없음</button>
-                                </div>
-                            </div>
-                        `).join('')}
+                    <div class="grid grid-cols-3 gap-1.5 shrink-0 w-full sm:w-56">
+                        <button type="button" onclick="setItemStatus(${idx}, 'PASS')"
+                            class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                it.status === 'PASS'
+                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50'
+                            }">양호</button>
+                        <button type="button" onclick="setItemStatus(${idx}, 'FAIL')"
+                            class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                it.status === 'FAIL'
+                                    ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-red-50'
+                            }">불량</button>
+                        <button type="button" onclick="setItemStatus(${idx}, 'NA')"
+                            class="py-2 sm:py-1.5 px-2 rounded-xl text-xs font-bold border transition ${
+                                it.status === 'NA'
+                                    ? 'bg-slate-600 text-white border-slate-600 shadow-sm'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }">해당없음</button>
                     </div>
                 </div>
             `).join('');
         }
 
         function setItemStatus(index, status) {
-            if (appState.currentChecklistItems[index]) {
-                appState.currentChecklistItems[index].status = status;
-                renderChecklistUI();
-                updateLiveSummary();
+            if (!appState.currentChecklistItems[index]) return;
+            appState.currentChecklistItems[index].status = status;
+
+            // 불량 항목 선택 시 등록된 문제점 기록이 없으면 자동으로 1건 추가
+            if (status === 'FAIL' && appState.hazardRecords.length === 0) {
+                addHazardRecord();
+                showToast('불량 항목이 선택되어 [문제점 및 조치사항] 입력란이 자동 추가되었습니다.', 'warning');
             }
+
+            renderChecklistUI();
+            updateLiveSummary();
         }
 
         function markAllAsPass() {
@@ -1398,7 +1125,7 @@ function doPost(e) {
             });
             renderChecklistUI();
             updateLiveSummary();
-            showToast('전체 항목이 [양호]로 일괄 체크되었습니다.', 'success');
+            showToast('6대 핵심 감독 항목이 모두 [양호]로 체크되었습니다.', 'success');
         }
 
         function updateLiveSummary() {
@@ -1413,6 +1140,108 @@ function doPost(e) {
             document.getElementById('liveNaCount').textContent = na;
         }
 
+        // 문제점 및 조치사항 동적 추가 / 삭제 / 수정
+        function addHazardRecord() {
+            appState.hazardRecords.push({
+                id: 'hz_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                issue: '',
+                action: '',
+                status: '조치완료'
+            });
+            renderHazardRecords();
+        }
+
+        function removeHazardRecord(index) {
+            appState.hazardRecords.splice(index, 1);
+            renderHazardRecords();
+        }
+
+        function updateHazardField(index, field, value) {
+            if (appState.hazardRecords[index]) {
+                appState.hazardRecords[index][field] = value;
+                if (field === 'status') {
+                    renderHazardRecords();
+                }
+            }
+        }
+
+        function renderHazardRecords() {
+            const container = document.getElementById('hazardListContainer');
+            const banner = document.getElementById('noHazardBanner');
+            const card = document.getElementById('hazardActionCard');
+
+            if (appState.hazardRecords.length === 0) {
+                banner.classList.remove('hidden');
+                container.innerHTML = '';
+                card.className = 'bg-amber-50/50 border border-amber-200 rounded-2xl p-3.5 sm:p-4 space-y-3 transition-colors';
+                return;
+            }
+
+            banner.classList.add('hidden');
+            card.className = 'bg-amber-50 border border-amber-400 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-sm transition-colors';
+
+            container.innerHTML = appState.hazardRecords.map((rec, idx) => `
+                <div class="bg-white border border-amber-300 rounded-xl p-3.5 space-y-3 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span class="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                            문제점 기록 #${idx + 1}
+                        </span>
+                        <button type="button" onclick="removeHazardRecord(${idx})" class="text-xs text-slate-400 hover:text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50 transition">
+                            <i class="fa-solid fa-trash-can mr-1"></i>삭제
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            발견된 문제점 (위험요인) <span class="text-red-500">*</span>
+                        </label>
+                        <textarea rows="2" oninput="updateHazardField(${idx}, 'issue', this.value)"
+                            placeholder="예: 고소작업대 상부 작업자 안전대 고리 미체결 상태 확인"
+                            class="w-full p-2.5 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none">${rec.issue}</textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            개선방안 및 현장 조치내용 <span class="text-red-500">*</span>
+                        </label>
+                        <textarea rows="2" oninput="updateHazardField(${idx}, 'action', this.value)"
+                            placeholder="예: 즉시 작업 일시중지 후 안전대 고리 체결 지도 및 재확인 완료"
+                            class="w-full p-2.5 bg-slate-50 focus:bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 outline-none">${rec.action}</textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">조치 여부</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="updateHazardField(${idx}, 'status', '조치완료')"
+                                class="py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                                    rec.status === '조치완료'
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-emerald-50'
+                                }">
+                                <i class="fa-solid fa-check mr-1"></i>즉시 조치완료
+                            </button>
+                            <button type="button" onclick="updateHazardField(${idx}, 'status', '조치중')"
+                                class="py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                                    rec.status === '조치중'
+                                        ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-50'
+                                }">
+                                <i class="fa-solid fa-spinner mr-1"></i>조치 진행중
+                            </button>
+                            <button type="button" onclick="updateHazardField(${idx}, 'status', '작업중지')"
+                                class="py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                                    rec.status === '작업중지'
+                                        ? 'bg-red-600 text-white border-red-600 shadow-sm'
+                                        : 'bg-white text-slate-600 border-slate-300 hover:bg-red-50'
+                                }">
+                                <i class="fa-solid fa-hand mr-1"></i>작업중지 조치
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
         function closeInspectionModal() {
             document.getElementById('inspectionModal').classList.add('hidden');
             document.body.style.overflow = '';
@@ -1420,7 +1249,7 @@ function doPost(e) {
         }
 
         // ============================================================================
-        // 7. 점검 결과 저장 및 구글 시트 전송
+        // 7. 점검 및 위험요인 조치 결과 저장 / 구글 시트 전송 (RAWDATA 원문 보존)
         // ============================================================================
         async function submitInspection() {
             const task = appState.currentModalTask;
@@ -1449,15 +1278,54 @@ function doPost(e) {
                 if (it.status === 'PASS') passCount++;
                 else if (it.status === 'FAIL') failCount++;
                 else if (it.status === 'NA') naCount++;
-                columnResults[it.colKey] = statusTextMap[it.status] || '-';
+                columnResults[it.title] = statusTextMap[it.status] || '-';
             });
+
+            // 체크리스트에 불량이 있는데 문제점 기록이 0건인 경우 입력 유도
+            if (failCount > 0 && appState.hazardRecords.length === 0) {
+                addHazardRecord();
+                showToast('체크리스트에 불량 항목이 있습니다. 문제점 및 조치사항을 입력해주세요.', 'error');
+                return;
+            }
+
+            // 추가된 모든 문제점 기록 유효성 검증
+            for (let i = 0; i < appState.hazardRecords.length; i++) {
+                const hz = appState.hazardRecords[i];
+                if (!hz.issue.trim()) {
+                    showToast(`문제점 기록 #${i + 1}의 [발견된 문제점] 내용을 입력해주세요.`, 'error');
+                    return;
+                }
+                if (!hz.action.trim()) {
+                    showToast(`문제점 기록 #${i + 1}의 [개선방안 및 현장 조치내용]을 입력해주세요.`, 'error');
+                    return;
+                }
+            }
+
+            const hazards = appState.hazardRecords.map(hz => ({
+                issue: hz.issue.trim(),
+                action: hz.action.trim(),
+                status: hz.status
+            }));
+            const hasHazard = hazards.length > 0;
+
+            // RAWDATA 관리용: 건수 축약("부적합 00건") 없이 입력한 원문 텍스트 전체를 보존
+            const rawSummary = hasHazard
+                ? hazards.map((hz, i) => `[${i + 1}] 문제점: ${hz.issue} | 조치내용: ${hz.action} (${hz.status})`).join('\n')
+                : '특이 문제점 없음 (적합)';
+
+            // 대표 조치상태 계산 (작업중지 > 조치중 > 조치완료)
+            let overallActionStatus = '해당없음';
+            if (hasHazard) {
+                if (hazards.some(h => h.status === '작업중지')) overallActionStatus = '작업중지';
+                else if (hazards.some(h => h.status === '조치중')) overallActionStatus = '조치중';
+                else overallActionStatus = '조치완료';
+            }
 
             const prevChecks = appState.inspections.filter(i => i.workDate === task.workDate && i.permitNo === task.permitNo);
             const round = prevChecks.length + 1;
 
             const now = new Date();
             const inspectedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-            const overallResult = failCount > 0 ? `부적합 (${failCount}건)` : '적합';
 
             const record = {
                 id: Date.now(),
@@ -1476,7 +1344,10 @@ function doPost(e) {
                 passCount,
                 failCount,
                 naCount,
-                overallResult,
+                hasHazard,
+                hazards,
+                actionStatus: overallActionStatus,
+                rawSummary,
                 remarks,
                 items: JSON.parse(JSON.stringify(appState.currentChecklistItems)),
                 columnResults,
@@ -1490,7 +1361,7 @@ function doPost(e) {
             try {
                 appState.inspections.unshift(record);
                 try {
-                    localStorage.setItem('safety_app_inspections', JSON.stringify(appState.inspections));
+                    localStorage.setItem('safety_app_inspections_v3', JSON.stringify(appState.inspections));
                 } catch (e) { console.warn(e); }
                 updateHistoryBadges();
                 renderTaskList();
@@ -1503,9 +1374,9 @@ function doPost(e) {
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(record)
                     });
-                    showToast(`${round}회차 점검 결과가 구글 시트에 전송되었습니다.`, 'success');
+                    showToast(`${round}회차 점검결과가 구글 시트('점검결과')에 전송되었습니다.`, 'success');
                 } else {
-                    showToast(`${round}회차 점검 결과가 로컬에 저장되었습니다.`, 'success');
+                    showToast(`${round}회차 점검결과가 로컬에 저장되었습니다.`, 'success');
                 }
 
                 closeInspectionModal();
@@ -1515,7 +1386,7 @@ function doPost(e) {
                 closeInspectionModal();
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>점검 저장 및 반영</span>';
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span>점검 및 조치 저장</span>';
             }
         }
 
@@ -1528,43 +1399,68 @@ function doPost(e) {
         }
 
         // ============================================================================
-        // 8. 점검 이력 테이블/모바일 카드 렌더링 & CSV 다운로드
+        // 8. 점검 및 조치 이력 렌더링 & CSV 다운로드
         // ============================================================================
         function renderHistoryTable() {
             const dateFilter = document.getElementById('historyDateFilter').value;
-            const list = dateFilter
-                ? appState.inspections.filter(i => i.workDate === dateFilter)
-                : appState.inspections;
+            const statusFilter = document.getElementById('historyStatusFilter').value;
+
+            const list = appState.inspections.filter(i => {
+                const matchDate = !dateFilter || i.workDate === dateFilter;
+                let matchStatus = true;
+                if (statusFilter === 'HAS_HAZARD') matchStatus = !!i.hasHazard;
+                else if (statusFilter === 'PENDING') matchStatus = !!i.hasHazard && (i.actionStatus === '조치중' || i.actionStatus === '작업중지');
+                return matchDate && matchStatus;
+            });
 
             const tbody = document.getElementById('historyTableBody');
             const mobList = document.getElementById('historyMobileList');
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 text-sm">기록된 점검 이력이 없습니다.</td></tr>`;
-                mobList.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">기록된 점검 이력이 없습니다.</div>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 text-sm">조건과 일치하는 점검·조치 이력이 없습니다.</td></tr>`;
+                mobList.innerHTML = `<div class="py-10 text-center text-slate-400 text-sm">조건과 일치하는 점검·조치 이력이 없습니다.</div>`;
                 return;
             }
 
+            const actionBadgeHtml = (rec) => {
+                if (!rec.hasHazard) {
+                    return `<span class="px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full text-[11px] font-semibold">특이사항 없음</span>`;
+                }
+                const colorMap = {
+                    '조치완료': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                    '조치중': 'bg-amber-100 text-amber-800 border-amber-200',
+                    '작업중지': 'bg-red-100 text-red-800 border-red-200'
+                };
+                const cls = colorMap[rec.actionStatus] || 'bg-amber-100 text-amber-800';
+                return `<span class="px-2 py-0.5 border ${cls} rounded-full text-[11px] font-bold">${rec.actionStatus}</span>`;
+            };
+
             tbody.innerHTML = list.map(rec => `
                 <tr class="hover:bg-slate-50 transition">
-                    <td class="py-3 px-4 text-xs text-slate-600">${rec.inspectedAt}</td>
-                    <td class="py-3 px-4 text-xs font-semibold text-slate-800">${rec.workDate}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                        <div>${rec.inspectedAt}</div>
+                        <div class="text-[11px] text-slate-400">작업일: ${rec.workDate}</div>
+                    </td>
                     <td class="py-3 px-4">
                         <div class="flex items-center space-x-1.5">
                             <span class="px-1.5 py-0.5 bg-slate-800 text-white text-[10px] font-bold rounded">${rec.permitNo}</span>
                             <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded">${rec.round}회차</span>
                         </div>
                         <p class="text-xs font-bold text-slate-800 mt-1">${rec.workName}</p>
+                        ${rec.hasHazard && rec.hazards && rec.hazards.length > 0
+                            ? `<div class="mt-1 space-y-0.5">${rec.hazards.map((h, i) => `<p class="text-[11px] text-amber-800"><i class="fa-solid fa-triangle-exclamation mr-1 text-amber-500"></i>${rec.hazards.length > 1 ? `[${i+1}] ` : ''}${h.issue}</p>`).join('')}</div>`
+                            : ''
+                        }
                     </td>
                     <td class="py-3 px-4 text-xs text-slate-700">${rec.contractor}</td>
-                    <td class="py-3 px-4 text-xs font-semibold text-slate-800">${rec.inspectorName} <span class="text-slate-400 font-normal">(${rec.inspectionTime})</span></td>
-                    <td class="py-3 px-4 text-center text-xs">
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">${rec.inspectorName} <span class="text-slate-400 font-normal">(${rec.inspectionTime})</span></td>
+                    <td class="py-3 px-4 text-center text-xs whitespace-nowrap">
                         <span class="text-emerald-600 font-bold">양호 ${rec.passCount}</span> /
-                        <span class="text-red-600 font-bold">불량 ${rec.failCount}</span> /
-                        <span class="text-slate-500">N/A ${rec.naCount}</span>
+                        <span class="text-red-600 font-bold">불량 ${rec.failCount}</span>
                     </td>
-                    <td class="py-3 px-4 text-center">
-                        <button onclick="openHistoryDetailModal(${rec.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">상세보기</button>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">${actionBadgeHtml(rec)}</td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">
+                        <button onclick="openHistoryDetailModal(${rec.id})" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">상세</button>
                     </td>
                 </tr>
             `).join('');
@@ -1575,10 +1471,21 @@ function doPost(e) {
                         <div class="flex items-center space-x-1.5">
                             <span class="px-2 py-0.5 bg-slate-900 text-white text-[10px] font-bold rounded">${rec.permitNo}</span>
                             <span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">${rec.round}회차</span>
+                            ${actionBadgeHtml(rec)}
                         </div>
-                        <span class="text-[11px] text-slate-400">${rec.inspectedAt}</span>
+                        <span class="text-[11px] text-slate-400">${rec.workDate}</span>
                     </div>
                     <p class="text-sm font-bold text-slate-800 leading-snug">${rec.workName}</p>
+                    ${rec.hasHazard && rec.hazards && rec.hazards.length > 0 ? `
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs space-y-2">
+                            ${rec.hazards.map((h, i) => `
+                                <div class="${i > 0 ? 'pt-2 border-t border-amber-200/70' : ''} space-y-0.5">
+                                    <p class="font-bold text-amber-900"><i class="fa-solid fa-triangle-exclamation mr-1 text-amber-600"></i>${rec.hazards.length > 1 ? `[${i+1}] ` : ''}문제점: ${h.issue}</p>
+                                    <p class="text-slate-700"><strong class="text-emerald-700">조치(${h.status}):</strong> ${h.action}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
                     <div class="flex items-center justify-between text-xs text-slate-600">
                         <span>점검자: <strong>${rec.inspectorName}</strong> (${rec.inspectionTime})</span>
                         <span>
@@ -1587,7 +1494,7 @@ function doPost(e) {
                         </span>
                     </div>
                     <div class="pt-1">
-                        <button onclick="openHistoryDetailModal(${rec.id})" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">점검 상세내역 확인</button>
+                        <button onclick="openHistoryDetailModal(${rec.id})" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">상세내역 보기</button>
                     </div>
                 </div>
             `).join('');
@@ -1603,23 +1510,53 @@ function doPost(e) {
                 NA: '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 font-bold rounded text-xs">해당없음</span>'
             };
 
+            const hazardBlock = (rec.hasHazard && rec.hazards && rec.hazards.length > 0) ? `
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-amber-900 text-xs sm:text-sm"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>작업 시 문제점 및 조치사항 (${rec.hazards.length}건)</span>
+                    </div>
+                    ${rec.hazards.map((h, i) => `
+                        <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="font-bold text-amber-900">기록 #${i + 1}</span>
+                                <span class="px-2 py-0.5 bg-slate-900 text-white font-bold rounded text-[11px]">${h.status}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 font-semibold block">문제점(위험요인):</span>
+                                <p class="text-slate-800 font-bold mt-0.5 whitespace-pre-wrap">${h.issue}</p>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 font-semibold block">개선방안 및 조치내용:</span>
+                                <p class="text-slate-800 mt-0.5 whitespace-pre-wrap">${h.action}</p>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : `
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 font-semibold">
+                    <i class="fa-solid fa-circle-check mr-1.5"></i>현장 순회 중 발굴된 특이 문제점 없음
+                </div>
+            `;
+
+            const itemsHtml = (rec.items && rec.items.length > 0)
+                ? rec.items.map((it, i) => `
+                    <div class="p-2.5 flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-800 font-medium">${i + 1}. ${it.title}</span>
+                        <div class="shrink-0">${statusBadge[it.status] || '-'}</div>
+                    </div>
+                `).join('')
+                : `<div class="p-3 text-xs text-slate-500 text-center">시트에서 불러온 요약 이력입니다. (상세 항목은 구글 시트 '점검결과' 탭을 확인하세요)</div>`;
+
             document.getElementById('historyDetailContent').innerHTML = `
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
                     <div class="flex justify-between"><span class="text-slate-500">허가번호 / 회차</span><strong>${rec.permitNo} (${rec.round}회차)</strong></div>
                     <div class="flex justify-between"><span class="text-slate-500">작업명</span><strong>${rec.workName}</strong></div>
                     <div class="flex justify-between"><span class="text-slate-500">점검자 / 시간</span><strong>${rec.inspectorName} (${rec.inspectionTime})</strong></div>
-                    <div class="flex justify-between"><span class="text-slate-500">특이사항</span><span class="text-slate-800">${rec.remarks || '없음'}</span></div>
+                    <div><span class="text-slate-500 block">기타 사항</span><p class="text-slate-800 mt-0.5 whitespace-pre-wrap">${rec.remarks || '없음'}</p></div>
                 </div>
+                ${hazardBlock}
                 <div class="border border-slate-200 rounded-xl divide-y divide-slate-100">
-                    ${rec.items.map((it, i) => `
-                        <div class="p-2.5 flex items-center justify-between gap-2 text-xs">
-                            <div>
-                                <span class="text-[10px] text-blue-600 font-bold block">${it.category}</span>
-                                <span class="text-slate-800 font-medium">${i + 1}. ${it.question}</span>
-                            </div>
-                            <div class="shrink-0">${statusBadge[it.status] || '-'}</div>
-                        </div>
-                    `).join('')}
+                    ${itemsHtml}
                 </div>
             `;
             document.getElementById('historyDetailModal').classList.remove('hidden');
@@ -1631,6 +1568,7 @@ function doPost(e) {
 
         function clearHistoryFilter() {
             document.getElementById('historyDateFilter').value = '';
+            document.getElementById('historyStatusFilter').value = 'ALL';
             renderHistoryTable();
         }
 
@@ -1643,7 +1581,8 @@ function doPost(e) {
             const baseHeaders = [
                 '점검일시', '작업일', '허가번호', '사업장', '작업장소', '작업명',
                 '발주부서', '협력회사', '위험등급', '점검회차', '점검자', '점검시간',
-                '양호수', '불량수', '해당없음수', '종합판정', '특이사항'
+                '양호수', '불량수', '해당없음수',
+                '문제점순번', '문제점(위험요인)', '개선방안 및 조치내용', '조치여부', '점검결과(RAWDATA)', '기타사항'
             ];
             const headers = baseHeaders.concat(ALL_COLUMN_KEYS);
 
@@ -1651,25 +1590,34 @@ function doPost(e) {
             const rows = [headers.map(escapeCsv).join(',')];
 
             appState.inspections.forEach(rec => {
-                const row = [
-                    rec.inspectedAt, rec.workDate, rec.permitNo, rec.site, rec.location, rec.workName,
-                    rec.dept, rec.contractor, rec.riskGrade, `${rec.round}회차`, rec.inspectorName, rec.inspectionTime,
-                    rec.passCount, rec.failCount, rec.naCount, rec.overallResult, rec.remarks
-                ];
-                ALL_COLUMN_KEYS.forEach(colKey => {
-                    row.push((rec.columnResults && rec.columnResults[colKey]) || '-');
+                const hazards = (rec.hasHazard && Array.isArray(rec.hazards) && rec.hazards.length > 0)
+                    ? rec.hazards
+                    : [{ issue: '특이 문제점 없음', action: '-', status: '해당없음' }];
+
+                hazards.forEach((hz, idx) => {
+                    const row = [
+                        rec.inspectedAt, rec.workDate, rec.permitNo, rec.site, rec.location, rec.workName,
+                        rec.dept, rec.contractor, rec.riskGrade, `${rec.round}회차`, rec.inspectorName, rec.inspectionTime,
+                        rec.passCount, rec.failCount, rec.naCount,
+                        rec.hasHazard ? `${idx + 1}/${hazards.length}` : '-',
+                        hz.issue, hz.action, hz.status,
+                        rec.rawSummary || '특이 문제점 없음', rec.remarks
+                    ];
+                    ALL_COLUMN_KEYS.forEach(colKey => {
+                        row.push((rec.columnResults && rec.columnResults[colKey]) || '-');
+                    });
+                    rows.push(row.map(escapeCsv).join(','));
                 });
-                rows.push(row.map(escapeCsv).join(','));
             });
 
             const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `안전점검이력_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.download = `안전점검결과_RAWDATA_${getTodayDateString()}.csv`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast('피봇테이블용 CSV 파일이 다운로드되었습니다.', 'success');
+            showToast('RAWDATA 원문이 포함된 CSV 파일이 다운로드되었습니다.', 'success');
         }
 
         // ============================================================================
@@ -1688,7 +1636,6 @@ function doPost(e) {
             lines.forEach(line => {
                 const cols = line.split('\t');
                 if (cols.length < 7) return;
-                // 헤더 행 건너뛰기
                 if (cols[0].includes('작업일') || cols[1].includes('허가번호')) return;
 
                 const normDate = cols[0].replace(/\./g, '-').replace(/\//g, '-').trim();
@@ -1705,7 +1652,7 @@ function doPost(e) {
                     contractor: (cols[9] || '').trim(),
                     contractorSup: (cols[10] || '').trim(),
                     riskGrade: (cols[11] || 'C').trim(),
-                    workTypes: (cols[12] || 'TBM 진행 절차, 일반위험').trim()
+                    workTypes: (cols[12] || '일반위험').trim()
                 });
             });
 
@@ -1720,12 +1667,6 @@ function doPost(e) {
                 appState.tasks = [...appState.tasks, ...parsedTasks];
             }
 
-            // 첫 번째 작업일로 기준일 자동 이동
-            if (parsedTasks[0].workDate) {
-                appState.selectedDate = parsedTasks[0].workDate;
-                document.getElementById('workDateSelect').value = appState.selectedDate;
-            }
-
             renderTaskList();
             switchTab('tasks');
             showToast(`총 ${parsedTasks.length}건의 일일 작업목록이 반영되었습니다.`, 'success');
@@ -1733,7 +1674,7 @@ function doPost(e) {
 
         function loadSampleData() {
             appState.tasks = [...DEFAULT_TASKS];
-            appState.selectedDate = "2026-11-06";
+            appState.selectedDate = getTodayDateString();
             document.getElementById('workDateSelect').value = appState.selectedDate;
             renderTaskList();
             showToast('기본 샘플 작업목록이 복원되었습니다.', 'success');
@@ -1788,11 +1729,10 @@ function doPost(e) {
                 const res = await fetch(appState.gasUrl);
                 const data = await res.json();
                 if (data.status === 'ok' && Array.isArray(data.tasks)) {
-                    // 구글 시트 '점검이력' 데이터가 응답에 포함된 경우 함께 동기화
-                    if (Array.isArray(data.inspections)) {
+                    if (data.inspections.length > 0) {
                         appState.inspections = data.inspections;
                         try {
-                            localStorage.setItem('safety_app_inspections', JSON.stringify(appState.inspections));
+                            localStorage.setItem('safety_app_inspections_v3', JSON.stringify(appState.inspections));
                         } catch (e) { console.warn(e); }
                         updateHistoryBadges();
                         renderHistoryTable();
@@ -1800,12 +1740,6 @@ function doPost(e) {
 
                     if (data.tasks.length > 0) {
                         appState.tasks = data.tasks;
-                        // 현재 선택된 날짜에 데이터가 없으면 시트의 최신 작업일로 자동 선택
-                        const hasCurrentDate = data.tasks.some(t => t.workDate === appState.selectedDate);
-                        if (!hasCurrentDate && data.tasks[0].workDate) {
-                            appState.selectedDate = data.tasks[0].workDate;
-                            document.getElementById('workDateSelect').value = appState.selectedDate;
-                        }
                         renderTaskList();
                         if (!silent) showToast(`시트 동기화 완료 (작업 ${data.tasks.length}건 / 점검이력 ${appState.inspections.length}건)`, 'success');
                     } else {
