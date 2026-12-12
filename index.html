@@ -168,8 +168,8 @@
                         </select>
                         <button onclick="clearHistoryFilter()" class="px-3 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-semibold">초기화</button>
                         <button onclick="exportHistoryToCSV()" class="w-full sm:w-auto justify-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center space-x-1.5">
-                            <i class="fa-solid fa-download"></i>
-                            <span>시트용 CSV 다운로드</span>
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span>시트용 CSV 내보내기</span>
                         </button>
                     </div>
                 </div>
@@ -243,7 +243,7 @@
                             <h2 class="text-base sm:text-lg font-bold text-slate-800">Google Apps Script 실시간 시트 연동</h2>
                         </div>
                         <p class="text-xs text-slate-500 leading-relaxed">
-                            개편된 <strong>핵심 체크리스트 + 위험요인/개선조치 기록 구조</strong>에 맞춰 구글 시트 <code>점검이력</code> 탭에 깔끔하게 열 단위로 저장됩니다.
+                            개편된 <strong>핵심 체크리스트(양호/불량/해당없음) + 위험요인/개선조치 기록 구조</strong>에 맞춰 구글 시트 <code>점검결과</code> 탭에 양방향 동기화됩니다.
                         </p>
 
                         <div class="space-y-3">
@@ -269,7 +269,16 @@
                                     <i class="fa-regular fa-copy mr-1"></i>코드 복사
                                 </button>
                             </div>
-                            <pre id="appsScriptCodeBlock" class="bg-slate-900 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-52 leading-relaxed">function doGet(e) {
+                            <pre id="appsScriptCodeBlock" class="bg-slate-900 text-emerald-300 p-3 text-[11px] font-mono overflow-x-auto max-h-52 leading-relaxed">const CORE_CHECKLIST_TITLES = [
+  "안전작업허가서 현장 비치 및 허가조건(사전 안전조치) 준수 여부",
+  "작업 전 TBM(안전점검회의) 실시 및 작업자 위험요인 공유 여부",
+  "개인보호구 적정 착용 상태 (안전모, 안전화, 안전대, 보안경 등)",
+  "작업구역 구획 통제 및 감시인·신호수 배치 적정 여부",
+  "사용 장비·공도구 및 가설구조물 안전상태 이상 유무",
+  "작업장 정리정돈 및 비상대응(비상구·MSDS·연락체계) 확보 여부"
+];
+
+function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const baseSheet = ss.getSheetByName('기준정보');
   const tasks = [];
@@ -285,7 +294,6 @@
     });
   }
 
-  // 새로 추가된 '점검결과' 시트에서 RAWDATA 이력 조회
   const resSheet = ss.getSheetByName('점검결과');
   const inspections = [];
   if (resSheet && resSheet.getLastRow() > 1) {
@@ -303,11 +311,12 @@
             ? Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd")
             : Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd HH:mm:ss");
         }
-        return String(r[i]);
+        return String(r[i]).trim();
       };
 
       const inspectedAt = getVal('점검일시');
       const permitNo = getVal('허가번호');
+      if (!inspectedAt && !permitNo) return;
       const roundStr = getVal('점검회차', '1회차').replace(/[^0-9]/g, '');
       const groupKey = `${inspectedAt}_${permitNo}_${roundStr}`;
 
@@ -317,6 +326,15 @@
       const hasHazardItem = hazardIssue !== '' && hazardIssue !== '특이 문제점 없음' && actionStatus !== '해당없음';
 
       if (!groupedMap[groupKey]) {
+        const columnResults = {};
+        const items = [];
+        const reverseStatusMap = { '양호': 'PASS', '불량': 'FAIL', '해당없음': 'NA' };
+        CORE_CHECKLIST_TITLES.forEach((title, cIdx) => {
+          const cellVal = getVal(title, '-');
+          columnResults[title] = cellVal || '-';
+          items.push({ id: 'core_' + (cIdx + 1), title: title, status: reverseStatusMap[cellVal] || 'NA' });
+        });
+
         groupedMap[groupKey] = {
           id: 100000 + idx,
           inspectedAt: inspectedAt,
@@ -339,17 +357,15 @@
           hazards: [],
           actionStatus: '해당없음',
           remarks: getVal('기타사항', ''),
-          items: []
+          items: items,
+          columnResults: columnResults,
+          allColumnKeys: CORE_CHECKLIST_TITLES
         };
       }
 
       if (hasHazardItem) {
         groupedMap[groupKey].hasHazard = true;
-        groupedMap[groupKey].hazards.push({
-          issue: hazardIssue,
-          action: actionPlan,
-          status: actionStatus
-        });
+        groupedMap[groupKey].hazards.push({ issue: hazardIssue, action: actionPlan, status: actionStatus });
         if (actionStatus === '작업중지') groupedMap[groupKey].actionStatus = '작업중지';
         else if (actionStatus === '조치중' && groupedMap[groupKey].actionStatus !== '작업중지') groupedMap[groupKey].actionStatus = '조치중';
         else if (groupedMap[groupKey].actionStatus === '해당없음') groupedMap[groupKey].actionStatus = actionStatus;
@@ -365,10 +381,9 @@
 
 function doPost(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  // 새로운 '점검결과' 시트에 기록
   let sheet = ss.getSheetByName('점검결과');
   const p = JSON.parse(e.postData.contents);
-  const coreCols = p.allColumnKeys || [];
+  const coreCols = Array.isArray(p.allColumnKeys) && p.allColumnKeys.length > 0 ? p.allColumnKeys : CORE_CHECKLIST_TITLES;
   const requiredHeaders = [
     '점검일시','작업일','허가번호','사업장','작업장소','작업명','발주부서','협력회사','위험등급',
     '점검회차','점검자','점검시간','양호수','불량수','해당없음수',
@@ -401,7 +416,6 @@ function doPost(e) {
     ? p.hazards
     : [{ issue: '특이 문제점 없음', action: '-', status: '해당없음' }];
 
-  // 발견된 문제점 건수만큼 RAWDATA 행으로 각각 기록 (문제점이 없으면 1행 기록)
   hazards.forEach((hz, idx) => {
     const valueByHeader = {
       '점검일시': p.inspectedAt,
@@ -628,6 +642,32 @@ function doPost(e) {
         </div>
     </div>
 
+    <!-- [MODAL 3] 미리보기(샌드박스) 환경용 CSV 데이터 복사 모달 -->
+    <div id="csvFallbackModal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88dvh] flex flex-col overflow-hidden">
+            <div class="bg-emerald-800 text-white px-4 py-3.5 sm:px-5 flex justify-between items-center shrink-0">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-file-csv"></i>
+                    <h3 class="font-bold text-base">RAWDATA CSV 내보내기 (엑셀/시트 붙여넣기용)</h3>
+                </div>
+                <button onclick="closeCsvFallbackModal()" class="text-emerald-200 hover:text-white p-1.5"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-4 sm:p-5 overflow-y-auto text-sm space-y-3 flex-grow">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 leading-relaxed">
+                    <strong><i class="fa-solid fa-circle-info mr-1"></i>미리보기 창 안내:</strong> 현재 미리보기 화면에서는 보안 정책상 직접 파일 다운로드가 제한됩니다. 아래 <strong>[CSV 내용 전체 복사]</strong> 버튼을 누른 뒤 엑셀이나 구글 시트에 바로 붙여넣기(<code>Ctrl+V</code>) 하실 수 있습니다.
+                </div>
+                <textarea id="csvFallbackTextarea" rows="10" readonly class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-700 focus:outline-none"></textarea>
+            </div>
+            <div class="bg-slate-50 px-4 py-3 sm:px-5 border-t border-slate-200 flex flex-col sm:flex-row justify-end gap-2 shrink-0 pb-safe">
+                <button onclick="copyCsvFallbackText()" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center space-x-1.5">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>CSV 내용 전체 복사</span>
+                </button>
+                <button onclick="closeCsvFallbackModal()" class="w-full sm:w-auto px-5 py-2.5 sm:py-2 bg-slate-800 text-white text-sm font-semibold rounded-xl">닫기</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ============================================================================
         // 1. 현장 감독 핵심 체크리스트 (안전작업허가서 중복 제거, 6대 핵심 감독 항목)
@@ -801,7 +841,7 @@ function doPost(e) {
         // ============================================================================
         // 3. 애플리케이션 상태 관리
         // ============================================================================
-        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbzk8rRn86_v0SShtrD7wTcBeNHOsQi6SeBfYCK4_Ksb7gm7R_4KQwhrDCN1SIt9UP25/exec";
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwY7rXUmHUYqMrdsEc7DDR83NFN95GuFjfz5CGqlN02ZXx5I0vZtxTiG9CA66YS9B1o/exec";
 
         function getTodayDateString() {
             const now = new Date();
@@ -818,17 +858,15 @@ function doPost(e) {
             gasUrl: DEFAULT_GAS_URL,
             currentModalTask: null,
             currentChecklistItems: [],
-            hazardRecords: [] // [{ id, issue, action, status }]
+            hazardRecords: []
         };
 
         // ============================================================================
         // 4. 초기화 및 이벤트 바인딩
         // ============================================================================
         document.addEventListener('DOMContentLoaded', () => {
-            // 앱 실행 시 항상 오늘 날짜를 기본값으로 설정
             appState.selectedDate = getTodayDateString();
 
-            // 로컬 캐시된 점검이력 우선 복원
             try {
                 const cachedInspections = localStorage.getItem('safety_app_inspections_v3');
                 if (cachedInspections) {
@@ -836,7 +874,6 @@ function doPost(e) {
                 }
             } catch (e) { console.warn(e); }
 
-            // URL 파라미터(?gas=...) > 코드 고정 DEFAULT_GAS_URL > localStorage 순으로 적용
             const urlParams = new URLSearchParams(window.location.search);
             const paramGasUrl = urlParams.get('gas');
             const savedUrl = localStorage.getItem('safety_app_gas_url');
@@ -848,7 +885,6 @@ function doPost(e) {
                 updateConnectionBadge(true);
             }
 
-            // 공종 필터 드롭다운 옵션 생성
             const workTypeSelect = document.getElementById('workTypeFilterSelect');
             WORK_TYPE_OPTIONS.forEach(catName => {
                 const opt = document.createElement('option');
@@ -874,7 +910,6 @@ function doPost(e) {
             renderTaskList();
             renderHistoryTable();
 
-            // 기본 연동 URL이 설정되어 있으므로 앱 시작 시 구글 시트 기준정보 및 점검이력 자동 동기화
             if (appState.gasUrl) {
                 syncFromGoogleSheet(true);
             }
@@ -929,7 +964,6 @@ function doPost(e) {
                 return matchRisk && matchWorkType && matchKeyword;
             });
 
-            // 요약 통계 업데이트 (금일 작업 / 점검 완료 / 조치 필요)
             const todayInspections = appState.inspections.filter(i => i.workDate === appState.selectedDate);
             const inspectedPermitSet = new Set(todayInspections.map(i => i.permitNo));
             const pendingActionsToday = todayInspections.filter(
@@ -1046,12 +1080,10 @@ function doPost(e) {
                 `<span class="px-2 py-0.5 bg-blue-100 text-blue-800 text-[11px] font-bold rounded-md">${tag}</span>`
             ).join('');
 
-            // 현재 시간 기본 세팅
             const now = new Date();
             document.getElementById('inspectionTimeInput').value =
                 `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-            // 핵심 6대 체크리스트 초기화 (기본: 양호)
             appState.currentChecklistItems = CORE_SUPERVISION_CHECKLIST.map(c => ({
                 id: c.id,
                 title: c.title,
@@ -1059,7 +1091,6 @@ function doPost(e) {
                 status: 'PASS'
             }));
 
-            // 문제점 및 조치사항 목록 초기화 (기본 0건 - 필요 시 기록 추가)
             appState.hazardRecords = [];
             document.getElementById('inspectionRemarks').value = '';
             renderHazardRecords();
@@ -1109,7 +1140,6 @@ function doPost(e) {
             if (!appState.currentChecklistItems[index]) return;
             appState.currentChecklistItems[index].status = status;
 
-            // 불량 항목 선택 시 등록된 문제점 기록이 없으면 자동으로 1건 추가
             if (status === 'FAIL' && appState.hazardRecords.length === 0) {
                 addHazardRecord();
                 showToast('불량 항목이 선택되어 [문제점 및 조치사항] 입력란이 자동 추가되었습니다.', 'warning');
@@ -1140,7 +1170,6 @@ function doPost(e) {
             document.getElementById('liveNaCount').textContent = na;
         }
 
-        // 문제점 및 조치사항 동적 추가 / 삭제 / 수정
         function addHazardRecord() {
             appState.hazardRecords.push({
                 id: 'hz_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -1281,14 +1310,12 @@ function doPost(e) {
                 columnResults[it.title] = statusTextMap[it.status] || '-';
             });
 
-            // 체크리스트에 불량이 있는데 문제점 기록이 0건인 경우 입력 유도
             if (failCount > 0 && appState.hazardRecords.length === 0) {
                 addHazardRecord();
                 showToast('체크리스트에 불량 항목이 있습니다. 문제점 및 조치사항을 입력해주세요.', 'error');
                 return;
             }
 
-            // 추가된 모든 문제점 기록 유효성 검증
             for (let i = 0; i < appState.hazardRecords.length; i++) {
                 const hz = appState.hazardRecords[i];
                 if (!hz.issue.trim()) {
@@ -1308,12 +1335,10 @@ function doPost(e) {
             }));
             const hasHazard = hazards.length > 0;
 
-            // RAWDATA 관리용: 건수 축약("부적합 00건") 없이 입력한 원문 텍스트 전체를 보존
             const rawSummary = hasHazard
                 ? hazards.map((hz, i) => `[${i + 1}] 문제점: ${hz.issue} | 조치내용: ${hz.action} (${hz.status})`).join('\n')
                 : '특이 문제점 없음 (적합)';
 
-            // 대표 조치상태 계산 (작업중지 > 조치중 > 조치완료)
             let overallActionStatus = '해당없음';
             if (hasHazard) {
                 if (hazards.some(h => h.status === '작업중지')) overallActionStatus = '작업중지';
@@ -1399,7 +1424,7 @@ function doPost(e) {
         }
 
         // ============================================================================
-        // 8. 점검 및 조치 이력 렌더링 & CSV 다운로드
+        // 8. 점검 및 조치 이력 렌더링 & 안전한 CSV 내보내기
         // ============================================================================
         function renderHistoryTable() {
             const dateFilter = document.getElementById('historyDateFilter').value;
@@ -1574,7 +1599,7 @@ function doPost(e) {
 
         function exportHistoryToCSV() {
             if (appState.inspections.length === 0) {
-                showToast('다운로드할 점검 이력이 없습니다.', 'warning');
+                showToast('내보낼 점검 이력이 없습니다.', 'warning');
                 return;
             }
 
@@ -1588,6 +1613,7 @@ function doPost(e) {
 
             const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
             const rows = [headers.map(escapeCsv).join(',')];
+            const statusKorMap = { PASS: '양호', FAIL: '불량', NA: '해당없음' };
 
             appState.inspections.forEach(rec => {
                 const hazards = (rec.hasHazard && Array.isArray(rec.hazards) && rec.hazards.length > 0)
@@ -1604,20 +1630,68 @@ function doPost(e) {
                         rec.rawSummary || '특이 문제점 없음', rec.remarks
                     ];
                     ALL_COLUMN_KEYS.forEach(colKey => {
-                        row.push((rec.columnResults && rec.columnResults[colKey]) || '-');
+                        let cellVal = rec.columnResults && rec.columnResults[colKey];
+                        if ((!cellVal || cellVal === '-') && Array.isArray(rec.items)) {
+                            const matchedItem = rec.items.find(it => it.title === colKey);
+                            if (matchedItem && matchedItem.status) {
+                                cellVal = statusKorMap[matchedItem.status] || matchedItem.status;
+                            }
+                        }
+                        row.push(cellVal || '-');
                     });
                     rows.push(row.map(escapeCsv).join(','));
                 });
             });
 
-            const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `안전점검결과_RAWDATA_${getTodayDateString()}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('RAWDATA 원문이 포함된 CSV 파일이 다운로드되었습니다.', 'success');
+            const csvRawText = rows.join('\n');
+            const csvWithBom = '\uFEFF' + csvRawText;
+            const fileName = `안전점검결과_RAWDATA_${getTodayDateString()}.csv`;
+
+            let isInIframe = false;
+            try {
+                isInIframe = window.self !== window.top;
+            } catch (e) {
+                isInIframe = true;
+            }
+
+            if (isInIframe) {
+                // 미리보기(iframe) 환경에서는 파일 다운로드 실행 오류를 방지하기 위해 즉시 안전한 복사 모달 표시
+                openCsvFallbackModal(csvRawText);
+                return;
+            }
+
+            try {
+                const blob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast('체크리스트 항목이 포함된 RAWDATA CSV 파일이 다운로드되었습니다.', 'success');
+            } catch (err) {
+                console.error('CSV export error:', err);
+                openCsvFallbackModal(csvRawText);
+            }
+        }
+
+        function openCsvFallbackModal(csvText) {
+            document.getElementById('csvFallbackTextarea').value = csvText;
+            document.getElementById('csvFallbackModal').classList.remove('hidden');
+        }
+
+        function closeCsvFallbackModal() {
+            document.getElementById('csvFallbackModal').classList.add('hidden');
+        }
+
+        function copyCsvFallbackText() {
+            const textarea = document.getElementById('csvFallbackTextarea');
+            textarea.select();
+            textarea.setSelectionRange(0, 999999);
+            document.execCommand('copy');
+            showToast('CSV 전체 데이터가 복사되었습니다. 엑셀이나 구글 시트에 붙여넣으세요.', 'success');
         }
 
         // ============================================================================
@@ -1729,8 +1803,20 @@ function doPost(e) {
                 const res = await fetch(appState.gasUrl);
                 const data = await res.json();
                 if (data.status === 'ok' && Array.isArray(data.tasks)) {
-                    if (data.inspections.length > 0) {
-                        appState.inspections = data.inspections;
+                    if (Array.isArray(data.inspections) && data.inspections.length > 0) {
+                        appState.inspections = data.inspections.map(rec => {
+                            if (!rec.columnResults) {
+                                const colRes = {};
+                                const statusKorMap = { PASS: '양호', FAIL: '불량', NA: '해당없음' };
+                                if (Array.isArray(rec.items)) {
+                                    rec.items.forEach(it => {
+                                        colRes[it.title] = statusKorMap[it.status] || '-';
+                                    });
+                                }
+                                rec.columnResults = colRes;
+                            }
+                            return rec;
+                        });
                         try {
                             localStorage.setItem('safety_app_inspections_v3', JSON.stringify(appState.inspections));
                         } catch (e) { console.warn(e); }
