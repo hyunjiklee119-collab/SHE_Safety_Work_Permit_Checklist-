@@ -280,14 +280,18 @@
 
 function doGet(e) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tz = ss.getSpreadsheetTimeZone() || 'Asia/Seoul';
   const baseSheet = ss.getSheetByName('기준정보');
   const tasks = [];
-  if (baseSheet) {
+  if (baseSheet && baseSheet.getLastRow() > 1) {
     const data = baseSheet.getDataRange().getValues();
-    data.slice(1).filter(r => r[0] || r[1]).forEach(r => {
+    const disp = baseSheet.getDataRange().getDisplayValues();
+    data.slice(1).forEach((r, idx) => {
+      if (!r[0] && !r[1]) return;
       tasks.push({
-        workDate: r[0] instanceof Date ? Utilities.formatDate(r[0], "GMT+9", "yyyy-MM-dd") : String(r[0]).trim(),
-        permitNo: String(r[1]||''), site: String(r[2]||''), period: String(r[3]||''), permitTime: String(r[4]||''),
+        workDate: r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd") : String(r[0]).trim(),
+        permitNo: String(r[1]||''), site: String(r[2]||''), period: String(r[3]||''),
+        permitTime: String(disp[idx + 1][4] || r[4] || '').trim(),
         location: String(r[5]||''), workName: String(r[6]||''), dept: String(r[7]||''), supervisor: String(r[8]||''),
         contractor: String(r[9]||''), contractorSup: String(r[10]||''), riskGrade: String(r[11]||'C'), workTypes: String(r[12]||'')
       });
@@ -298,18 +302,26 @@ function doGet(e) {
   const inspections = [];
   if (resSheet && resSheet.getLastRow() > 1) {
     const hData = resSheet.getDataRange().getValues();
+    const hDisp = resSheet.getDataRange().getDisplayValues();
     const headers = hData[0].map(h => String(h).trim());
     const idxOf = (name) => headers.indexOf(name);
     const groupedMap = {};
 
     hData.slice(1).forEach((r, idx) => {
+      const dispRow = hDisp[idx + 1];
       const getVal = (name, fallback = '') => {
         const i = idxOf(name);
         if (i === -1 || r[i] === undefined || r[i] === null) return fallback;
+        if (name === '점검시간') {
+          const dispTime = String(dispRow[i] || '').trim();
+          const m = dispTime.match(/(\d{1,2}:\d{2})/);
+          if (m) return m[1].split(':').map((v, k) => k === 0 ? v.padStart(2, '0') : v).join(':');
+          return r[i] instanceof Date ? Utilities.formatDate(r[i], tz, 'HH:mm') : dispTime;
+        }
         if (r[i] instanceof Date) {
           return name === '작업일'
-            ? Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd")
-            : Utilities.formatDate(r[i], "GMT+9", "yyyy-MM-dd HH:mm:ss");
+            ? Utilities.formatDate(r[i], tz, "yyyy-MM-dd")
+            : Utilities.formatDate(r[i], tz, "yyyy-MM-dd HH:mm:ss");
         }
         return String(r[i]).trim();
       };
@@ -352,7 +364,7 @@ function doGet(e) {
           passCount: Number(getVal('양호수', 0)),
           failCount: Number(getVal('불량수', 0)),
           naCount: Number(getVal('해당없음수', 0)),
-          rawSummary: getVal('점검결과(RAWDATA)', ''),
+          rawSummary: getVal('점검결과', getVal('점검결과(RAWDATA)', '')),
           hasHazard: false,
           hazards: [],
           actionStatus: '해당없음',
@@ -387,7 +399,7 @@ function doPost(e) {
   const requiredHeaders = [
     '점검일시','작업일','허가번호','사업장','작업장소','작업명','발주부서','협력회사','위험등급',
     '점검회차','점검자','점검시간','양호수','불량수','해당없음수',
-    '문제점순번','문제점(위험요인)','개선방안 및 조치내용','조치여부','점검결과(RAWDATA)','기타사항'
+    '문제점순번','문제점(위험요인)','개선방안 및 조치내용','조치여부','점검결과','기타사항'
   ].concat(coreCols);
 
   if (!sheet) {
@@ -411,15 +423,21 @@ function doPost(e) {
     });
   }
 
+  const forceText = (v) => {
+    const s = String(v || '').trim();
+    return s ? (s.startsWith("'") ? s : "'" + s) : '';
+  };
+
   const map = p.columnResults || {};
   const hazards = Array.isArray(p.hazards) && p.hazards.length > 0
     ? p.hazards
     : [{ issue: '특이 문제점 없음', action: '-', status: '해당없음' }];
+  const computedResult = p.overallResult || ((Number(p.failCount || 0) > 0 || p.hasHazard) ? '부적합' : '적합');
 
   hazards.forEach((hz, idx) => {
     const valueByHeader = {
-      '점검일시': p.inspectedAt,
-      '작업일': p.workDate,
+      '점검일시': forceText(p.inspectedAt),
+      '작업일': forceText(p.workDate),
       '허가번호': p.permitNo,
       '사업장': p.site,
       '작업장소': p.location,
@@ -429,7 +447,7 @@ function doPost(e) {
       '위험등급': p.riskGrade,
       '점검회차': p.round + '회차',
       '점검자': p.inspectorName,
-      '점검시간': p.inspectionTime,
+      '점검시간': forceText(p.inspectionTime),
       '양호수': p.passCount,
       '불량수': p.failCount,
       '해당없음수': p.naCount,
@@ -437,7 +455,7 @@ function doPost(e) {
       '문제점(위험요인)': hz.issue || '특이 문제점 없음',
       '개선방안 및 조치내용': hz.action || '-',
       '조치여부': hz.status || '해당없음',
-      '점검결과(RAWDATA)': p.rawSummary || '특이 문제점 없음',
+      '점검결과': computedResult,
       '기타사항': p.remarks || ''
     };
     coreCols.forEach(col => {
@@ -707,6 +725,36 @@ function doPost(e) {
 
         const ALL_COLUMN_KEYS = CORE_SUPERVISION_CHECKLIST.map(c => c.title);
 
+        /**
+         * [핵심 보정 함수] 1899-12-30 날짜 객체 변환으로 발생한 +32분 08초 시차 오류를 자동 복구
+         * 예: "1899-12-30 17:14:08" -> "16:42"
+         */
+        function normalizeInspectionTime(rawVal) {
+            const str = String(rawVal ?? '').trim();
+            if (!str) return '';
+
+            // 1899년 기준일(1899-12-30 또는 1899-12-31) 및 :08초 오차가 포함된 문자열 감지
+            const match1899 = str.match(/1899-12-3[01]\s+(\d{1,2}):(\d{2}):(\d{2})/);
+            if (match1899) {
+                const hh = parseInt(match1899[1], 10);
+                const mm = parseInt(match1899[2], 10);
+                const ss = parseInt(match1899[3], 10);
+                // 32분 08초(1928초) 역보정
+                let totalSeconds = hh * 3600 + mm * 60 + ss - (32 * 60 + 8);
+                if (totalSeconds < 0) totalSeconds += 24 * 3600;
+                const fixedH = Math.floor(totalSeconds / 3600) % 24;
+                const fixedM = Math.floor((totalSeconds % 3600) / 60);
+                return `${String(fixedH).padStart(2, '0')}:${String(fixedM).padStart(2, '0')}`;
+            }
+
+            // 일반 HH:mm 추출
+            const hhmm = str.match(/(\d{1,2}):(\d{2})/);
+            if (hhmm) {
+                return `${hhmm[1].padStart(2, '0')}:${hhmm[2]}`;
+            }
+            return str;
+        }
+
         // ============================================================================
         // 2. 초기 샘플 작업 데이터 (일일 기준정보)
         // ============================================================================
@@ -841,7 +889,7 @@ function doPost(e) {
         // ============================================================================
         // 3. 애플리케이션 상태 관리
         // ============================================================================
-        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwY7rXUmHUYqMrdsEc7DDR83NFN95GuFjfz5CGqlN02ZXx5I0vZtxTiG9CA66YS9B1o/exec";
+        const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyhSox6tIWoifCQOTcmmLRaREE9dzLDcBYbzMuKFHyzIEVpYUd5l-L_fm9PoaOdPWD_/exec";
 
         function getTodayDateString() {
             const now = new Date();
@@ -870,7 +918,12 @@ function doPost(e) {
             try {
                 const cachedInspections = localStorage.getItem('safety_app_inspections_v3');
                 if (cachedInspections) {
-                    appState.inspections = JSON.parse(cachedInspections);
+                    const parsed = JSON.parse(cachedInspections);
+                    // 로컬 캐시 데이터 불러올 때도 점검시간 정규화 적용
+                    appState.inspections = parsed.map(rec => ({
+                        ...rec,
+                        inspectionTime: normalizeInspectionTime(rec.inspectionTime)
+                    }));
                 }
             } catch (e) { console.warn(e); }
 
@@ -1041,7 +1094,7 @@ function doPost(e) {
 
                         <div class="bg-slate-50 px-4 py-3 border-t border-slate-100 flex items-center justify-between gap-2">
                             <div class="text-[11px] text-slate-500 truncate">
-                                ${lastCheck ? `최근: ${lastCheck.inspectorName} (${lastCheck.inspectionTime})` : '현장 안전점검 대기중'}
+                                ${lastCheck ? `최근: ${lastCheck.inspectorName} (${normalizeInspectionTime(lastCheck.inspectionTime)})` : '현장 안전점검 대기중'}
                             </div>
                             <button onclick="openInspectionModal('${task.workDate}', '${task.permitNo}')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-1.5 shrink-0">
                                 <i class="fa-solid fa-clipboard-check"></i>
@@ -1285,7 +1338,7 @@ function doPost(e) {
             if (!task) return;
 
             const inspectorName = document.getElementById('inspectorNameInput').value.trim();
-            const inspectionTime = document.getElementById('inspectionTimeInput').value.trim();
+            const inspectionTime = normalizeInspectionTime(document.getElementById('inspectionTimeInput').value.trim());
             const remarks = document.getElementById('inspectionRemarks').value.trim();
 
             if (!inspectorName) {
@@ -1478,7 +1531,7 @@ function doPost(e) {
                         }
                     </td>
                     <td class="py-3 px-4 text-xs text-slate-700">${rec.contractor}</td>
-                    <td class="py-3 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">${rec.inspectorName} <span class="text-slate-400 font-normal">(${rec.inspectionTime})</span></td>
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-800 whitespace-nowrap">${rec.inspectorName} <span class="text-slate-400 font-normal">(${normalizeInspectionTime(rec.inspectionTime)})</span></td>
                     <td class="py-3 px-4 text-center text-xs whitespace-nowrap">
                         <span class="text-emerald-600 font-bold">양호 ${rec.passCount}</span> /
                         <span class="text-red-600 font-bold">불량 ${rec.failCount}</span>
@@ -1512,7 +1565,7 @@ function doPost(e) {
                         </div>
                     ` : ''}
                     <div class="flex items-center justify-between text-xs text-slate-600">
-                        <span>점검자: <strong>${rec.inspectorName}</strong> (${rec.inspectionTime})</span>
+                        <span>점검자: <strong>${rec.inspectorName}</strong> (${normalizeInspectionTime(rec.inspectionTime)})</span>
                         <span>
                             <strong class="text-emerald-600">양호 ${rec.passCount}</strong> ·
                             <strong class="text-red-600">불량 ${rec.failCount}</strong>
@@ -1576,7 +1629,7 @@ function doPost(e) {
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
                     <div class="flex justify-between"><span class="text-slate-500">허가번호 / 회차</span><strong>${rec.permitNo} (${rec.round}회차)</strong></div>
                     <div class="flex justify-between"><span class="text-slate-500">작업명</span><strong>${rec.workName}</strong></div>
-                    <div class="flex justify-between"><span class="text-slate-500">점검자 / 시간</span><strong>${rec.inspectorName} (${rec.inspectionTime})</strong></div>
+                    <div class="flex justify-between"><span class="text-slate-500">점검자 / 시간</span><strong>${rec.inspectorName} (${normalizeInspectionTime(rec.inspectionTime)})</strong></div>
                     <div><span class="text-slate-500 block">기타 사항</span><p class="text-slate-800 mt-0.5 whitespace-pre-wrap">${rec.remarks || '없음'}</p></div>
                 </div>
                 ${hazardBlock}
@@ -1620,10 +1673,13 @@ function doPost(e) {
                     ? rec.hazards
                     : [{ issue: '특이 문제점 없음', action: '-', status: '해당없음' }];
 
+                // CSV 내보내기 시 점검시간을 HH:mm 텍스트로 정규화
+                const cleanInspectionTime = normalizeInspectionTime(rec.inspectionTime);
+
                 hazards.forEach((hz, idx) => {
                     const row = [
                         rec.inspectedAt, rec.workDate, rec.permitNo, rec.site, rec.location, rec.workName,
-                        rec.dept, rec.contractor, rec.riskGrade, `${rec.round}회차`, rec.inspectorName, rec.inspectionTime,
+                        rec.dept, rec.contractor, rec.riskGrade, `${rec.round}회차`, rec.inspectorName, cleanInspectionTime,
                         rec.passCount, rec.failCount, rec.naCount,
                         rec.hasHazard ? `${idx + 1}/${hazards.length}` : '-',
                         hz.issue, hz.action, hz.status,
@@ -1655,7 +1711,6 @@ function doPost(e) {
             }
 
             if (isInIframe) {
-                // 미리보기(iframe) 환경에서는 파일 다운로드 실행 오류를 방지하기 위해 즉시 안전한 복사 모달 표시
                 openCsvFallbackModal(csvRawText);
                 return;
             }
@@ -1815,7 +1870,10 @@ function doPost(e) {
                                 }
                                 rec.columnResults = colRes;
                             }
-                            return rec;
+                            return {
+                                ...rec,
+                                inspectionTime: normalizeInspectionTime(rec.inspectionTime)
+                            };
                         });
                         try {
                             localStorage.setItem('safety_app_inspections_v3', JSON.stringify(appState.inspections));
